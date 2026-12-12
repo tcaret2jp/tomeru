@@ -50,3 +50,18 @@ The service checks GitHub Releases 30 seconds after it starts and every 6 hours.
 If the new version cannot stay up (`deploy/guard.mjs` counts its starts before it runs; copy it to `~/.local/share/marginalia/guard.mjs`, outside the releases; more than 3 starts, or running less than 60 seconds each, means going back), the service puts the previous version back and records it in the history. Updates only work when `current` is a symlink. Set `MARGINALIA_APP_ROOT` to move the folder.
 
 The checksum guards against a damaged download, not a hijacked release: only the repository owner can publish releases, so keep the GitHub account protected with 2-step verification.
+
+## When something goes wrong
+
+| Sign | What to do |
+|---|---|
+| The status page says "Pi につながりません" | Is the phone/Mac on the tailnet? On the Pi: `systemctl --user status marginalia`, then `tailscale serve status`. Restart with `systemctl --user restart marginalia`. |
+| "本人を確かめられませんでした" | The Tailscale login of that device is not in `allowedLogins` in `~/.config/marginalia/config.json`. Fix it and restart. |
+| Imports fail with "The Notion databases are not set yet" | Open Settings in the web app and enter the two data source IDs. |
+| Notion says unauthorized | The token was revoked or the integration lost access to the databases. Make a new token, write it to `~/.config/marginalia/notion-token` (`chmod 600`), then restart. Share DB_Books and DB_Highlights with the integration again if needed. |
+| A bad update | It goes back by itself after 3 failed starts. By hand: `ln -sfn <old releases/vX.Y.Z folder> ~/.local/share/marginalia/current && systemctl --user restart marginalia`, and remove `update-pending.json` next to it. |
+| The Pi was off for a while | Nothing to do. The next import runs at once when the last one is older than the interval (not at night, 2:00–7:00). |
+| Highlights look wrong in Notion | Kindle rows are matched by Highlight ID and never delete anything: a missing highlight is only marked Archived?. Rows you added by hand have no Highlight ID and are never changed by imports. Clear Archived? to bring one back. |
+| Suspect the token leaked | Revoke it in Notion (Settings → Connections), make a new one, replace the file, restart. Run [security-check.md](security-check.md). |
+
+Backups: the only state on the Pi is `~/.config/marginalia` (config and token) and `~/.local/state/marginalia` (settings and 90 days of history). Notion holds all the highlights. Losing the state only loses the history and settings.
