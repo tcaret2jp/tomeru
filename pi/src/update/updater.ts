@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { HistoryStore } from '../history.js';
 import { compareVersions, parseTag } from './versions.js';
 
-export const REPO = 'tcaret2jp/Marginalia';
+export const REPO = 'tcaret2jp/tomeru';
 const API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const DOWNLOAD_PREFIX = `https://github.com/${REPO}/releases/download/`;
 const MAX_ARCHIVE = 200 * 1024 * 1024;
