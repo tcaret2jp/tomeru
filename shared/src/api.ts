@@ -38,6 +38,8 @@ export interface StatusResponse {
   lastImport: ImportEntry | null;
   lastSuccessfulImportAt: string | null;
   amazon: AmazonState;
+  /** Set when a newer release exists. Filled in by the auto-update feature. */
+  update?: { latest: string } | null;
 }
 
 export interface HistoryResponse {

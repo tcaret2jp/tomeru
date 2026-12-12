@@ -5,9 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Marginalia</title>
+    <script>
+      // Follow the device theme.
+      (function () {
+        var mq = matchMedia('(prefers-color-scheme: dark)');
+        var apply = function () { document.documentElement.dataset.theme = mq.matches ? 'dark' : 'light'; };
+        apply(); mq.addEventListener('change', apply);
+      })();
+    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
