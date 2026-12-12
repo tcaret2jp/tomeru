@@ -54,6 +54,16 @@ export function Status({ active, onPip }: { active: boolean; onPip: (p: 'warn' |
     catch { toast('履歴を読み込めませんでした', { icon: 'alert' }); }
     finally { setPaging(false); }
   };
+  const [updating, setUpdating] = useState(false);
+  const checkUpdate = async () => {
+    try { const r = await client.checkUpdate(); toast(r.latest ? `${r.latest} があります` : '最新です'); void load(true); }
+    catch { toast('確かめられませんでした', { icon: 'alert' }); }
+  };
+  const startUpdate = async () => {
+    setUpdating(true);
+    try { await client.startUpdate(); toast('アップデートを始めました。Pi が再起動します'); }
+    catch (e) { setUpdating(false); toast(e instanceof ApiFailure && e.detail ? e.detail : 'アップデートを始められませんでした', { icon: 'alert' }); }
+  };
   const importNow = async () => {
     try { await client.importNow(); setRunning(true); wasRunning.current = true; void load(true); }
     catch (e) { toast(e instanceof ApiFailure && e.kind === 'busy' ? 'いま取り込み中です' : '取り込みを始められませんでした', { icon: 'alert' }); }
@@ -92,7 +102,7 @@ export function Status({ active, onPip }: { active: boolean; onPip: (p: 'warn' |
           <div class="v"><span style={{ color: st.amazon === 'needs_login' ? 'var(--warn)' : 'inherit' }}>
             {st.amazon === 'signed_in' ? 'ログイン中' : st.amazon === 'needs_login' ? '切れています' : '未確認'}</span></div></div>
         <div class="prop"><div class="k"><Icon name="layers" />Version</div>
-          <div class="v"><span class="vrow"><span>v{st.version}</span>{st.update && <span class="tag" style="color:var(--upd)">v{st.update.latest.replace(/^v/, '')}</span>}</span></div></div>
+          <div class="v"><span class="vrow"><span>v{st.version}</span>{st.update ? <button class="pbtn" disabled={updating} onClick={startUpdate} aria-label={`${st.update.latest} にアップデート`}><Icon name="up" />{st.update.latest}</button> : <button class="icbtn" onClick={checkUpdate} aria-label="新しいバージョンを確かめる"><Icon name="refresh" /></button>}</span></div></div>
       </div>
       {last && !last.ok && last.error && <p class="note" style="color:var(--warn)">{last.error}</p>}
       <div class="btnrow">

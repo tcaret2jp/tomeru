@@ -68,6 +68,8 @@ export class PiClient {
   }
   settings() { return this.call<Settings>('GET', '/v1/settings'); }
   saveSettings(patch: unknown) { return this.call<Settings>('PATCH', '/v1/settings', patch); }
+  checkUpdate() { return this.call<{ latest: string | null }>('POST', '/v1/update/check', {}); }
+  startUpdate() { return this.call<ImportStartedResponse>('POST', '/v1/update', {}); }
   importNow() { return this.call<ImportStartedResponse>('POST', '/v1/import', {}); }
   async books(q = ''): Promise<BookSummary[]> {
     return (await this.call<BooksResponse>('GET', `/v1/books?q=${encodeURIComponent(q)}`)).books;

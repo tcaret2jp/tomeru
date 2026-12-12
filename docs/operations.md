@@ -42,3 +42,11 @@ Use the port from `config.json`. `tailscale serve status` shows what is publishe
 ## Restart and stop
 
 `systemctl --user restart marginalia`. A running import is asked to stop first (up to 10 seconds), and the next start carries on from the saved settings and history. If the service crashes, systemd starts it again after 5 seconds; after 10 starts in 5 minutes systemd gives up and leaves it failed. Then run `systemctl --user reset-failed marginalia` and `systemctl --user start marginalia`.
+
+## Updates
+
+The service checks GitHub Releases 30 seconds after it starts and every 6 hours. When a newer plain tag (`vX.Y.Z`, not a pre-release) has the assets `marginalia-vX.Y.Z.tar.gz` and `marginalia-vX.Y.Z.tar.gz.sha256`, it waits for a running import to finish, checks the SHA-256, unpacks into `~/.local/share/marginalia/releases/vX.Y.Z`, switches the `current` symlink and restarts. The tarball holds `pi/dist`, `shared/dist`, `package.json`, `pi/package.json` and `node_modules` (production only), at its top level.
+
+If the new version cannot stay up (`deploy/guard.mjs` counts its starts before it runs; copy it to `~/.local/share/marginalia/guard.mjs`, outside the releases; more than 3 starts, or running less than 60 seconds each, means going back), the service puts the previous version back and records it in the history. Updates only work when `current` is a symlink. Set `MARGINALIA_APP_ROOT` to move the folder.
+
+The checksum guards against a damaged download, not a hijacked release: only the repository owner can publish releases, so keep the GitHub account protected with 2-step verification.

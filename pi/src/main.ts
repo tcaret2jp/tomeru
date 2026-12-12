@@ -2,6 +2,8 @@ import { ConfigError, loadConfig, readSecret } from './config.js';
 import { configDir, stateDir } from './paths.js';
 import { startService } from './service.js';
 import { VERSION } from './version.js';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
 async function main(): Promise<void> {
   if (process.argv.includes('--version')) {
@@ -13,7 +15,7 @@ async function main(): Promise<void> {
   if (config.allowedLogins.length === 0) {
     console.error(`marginalia: "allowedLogins" is empty in ${configDir()}/config.json, so every request will be refused.`);
   }
-  const service = await startService({ config, notionToken, stateDir: stateDir() });
+  const service = await startService({ config, notionToken, stateDir: stateDir(), appRoot: process.env.MARGINALIA_APP_ROOT ?? join(homedir(), '.local', 'share', 'marginalia') });
   console.log(`marginalia ${VERSION} listening on 127.0.0.1:${service.port}`);
 
   let stopping = false;

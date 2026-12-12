@@ -16,6 +16,8 @@ export interface RouteDeps {
   /** Called after the settings or the history changed, so the timer is recalculated. */
   changed: () => void;
   version?: string;
+  /** Present when this install can update itself. */
+  updates?: { available: () => string | null; check: () => Promise<string | null>; apply: () => Promise<void> };
 }
 
 function bad(c: { json: (b: ApiError, s: 400) => Response }, detail: string): Response {
@@ -45,6 +47,7 @@ export function routes(deps: RouteDeps): Hono<ApiEnv> {
       lastImport: last ?? null,
       lastSuccessfulImportAt: lastOk?.at ?? null,
       amazon: deps.amazon(),
+      update: deps.updates?.available() ? { latest: deps.updates.available()! } : null,
     };
     return c.json(body);
   });
@@ -91,6 +94,25 @@ export function routes(deps: RouteDeps): Hono<ApiEnv> {
       })
       .finally(() => deps.changed())
       .catch(() => console.error('marginalia: could not reschedule after a manual import'));
+    return c.json({ started: true } satisfies ImportStartedResponse, 202);
+  });
+
+  // Look for a newer release now.
+  r.post('/v1/update/check', async (c) => {
+    if (!deps.updates) return c.json({ error: 'not_found' } satisfies ApiError, 404);
+    try {
+      const latest = await deps.updates.check();
+      return c.json({ latest });
+    } catch {
+      return c.json({ error: 'internal_error', detail: 'Could not reach GitHub' } satisfies ApiError, 502 as 500);
+    }
+  });
+
+  // Install the newer release. The service restarts when it switches, so the reply comes first.
+  r.post('/v1/update', (c) => {
+    if (!deps.updates?.available()) return c.json({ error: 'bad_request', detail: 'No newer version' } satisfies ApiError, 400);
+    if (deps.importer.status().running) return c.json({ error: 'busy', detail: 'An import is running. Try again when it is done.' } satisfies ApiError, 409);
+    deps.updates.apply().catch(() => console.error('marginalia: manual update failed'));
     return c.json({ started: true } satisfies ImportStartedResponse, 202);
   });
 

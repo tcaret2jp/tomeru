@@ -10,6 +10,8 @@ import { createNotionWriter } from './notion-writer.js';
 import { Scheduler } from './scheduler.js';
 import { SettingsStore } from './settings.js';
 import { VERSION } from './version.js';
+import { Updater, canUpdate } from './update/updater.js';
+import { execFile } from 'node:child_process';
 
 export interface ServiceOptions {
   config: Config;
@@ -18,6 +20,8 @@ export interface ServiceOptions {
   stateDir: string;
   /** Reads Kindle. Until the browser reader exists, imports fail with a clear reason. */
   reader?: KindleReader;
+  /** ~/.local/share/marginalia (holds `current` and `releases/`). Self-update is off when it is not set. */
+  appRoot?: string;
   /** Overrides config.port (tests use 0). */
   port?: number;
   log?: (message: string, err?: unknown) => void;
@@ -66,6 +70,18 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
     log: (m, e) => log(m, e),
   });
 
+  let updater: Updater | undefined;
+  let updateTimer: ReturnType<typeof setInterval> | undefined;
+  if (opts.appRoot && (await canUpdate(opts.appRoot))) {
+    updater = new Updater({
+      root: opts.appRoot, version: VERSION, history,
+      extract: (archive, dir) => new Promise((res, rej) => execFile('tar', ['-xzf', archive, '-C', dir, '--no-same-owner', '--no-same-permissions'], (e) => (e ? rej(new Error('extract failed')) : res()))),
+      quiesce: async () => { scheduler.stop(); await importer.whenIdle(); },
+      restart: () => process.kill(process.pid, 'SIGTERM'),
+      log: (m) => log(m),
+    });
+  }
+
   const app = createApp({
     allowedLogins: opts.config.allowedLogins,
     allowedOrigins: opts.config.allowedOrigins,
@@ -77,6 +93,7 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
       next: () => scheduler.next(),
       amazon: () => 'unknown',
       changed: () => scheduler.reschedule(),
+      updates: updater && { available: () => updater!.available(), check: () => updater!.check(), apply: () => updater!.apply('manual') },
     },
     books: { client, targets: () => settings.get().notion },
   });
@@ -86,6 +103,20 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
     s.once('error', reject);
   });
   scheduler.start();
+  if (updater) {
+    const up = updater;
+    // After an update: count this start, or go back if the new version keeps failing.
+    if (await up.onStartup()) return { port: (server.address() as AddressInfo).port, stop: async () => {} };
+    // Check now and every 6 hours; install at once when it is not in the middle of an import.
+    const tick = async () => {
+      try {
+        if ((await up.check()) && !importer.status().running) await up.apply('auto');
+      } catch { /* history has the reason for a failed install; a failed check is retried next time */ }
+    };
+    setTimeout(() => void tick(), 30_000).unref();
+    updateTimer = setInterval(() => void tick(), 6 * 3_600_000);
+    updateTimer.unref();
+  }
 
   let stopping: Promise<void> | undefined;
   return {
@@ -93,6 +124,7 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
     stop() {
       stopping ??= (async () => {
         scheduler.stop();
+        if (updateTimer) clearInterval(updateTimer);
         // Stop the import first: it is what takes time, and systemd's limit is already running.
         importer.cancel();
         const closed = new Promise<void>((r) => server.close(() => r()));

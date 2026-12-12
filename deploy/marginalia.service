@@ -10,6 +10,7 @@ StartLimitBurst=10
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/marginalia/current
+ExecStartPre=/usr/bin/node %h/.local/share/marginalia/guard.mjs
 ExecStart=/usr/bin/node pi/dist/main.js
 Restart=always
 RestartSec=5
@@ -21,7 +22,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=%h/.local/state/marginalia
+ReadWritePaths=%h/.local/state/marginalia %h/.local/share/marginalia
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 CapabilityBoundingSet=
 SystemCallArchitectures=native
