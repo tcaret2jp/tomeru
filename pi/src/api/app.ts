@@ -34,7 +34,7 @@ export function createApp(deps: AppDeps): Hono<ApiEnv> {
 
   // Used by the web app to show "connected" and "who you are".
   app.get('/v1/health', (c) => {
-    const body: HealthResponse & { login: string } = { ok: true, version: deps.version ?? VERSION, login: c.get('login') };
+    const body: HealthResponse = { ok: true, version: deps.version ?? VERSION, login: c.get('login') };
     return c.json(body);
   });
 

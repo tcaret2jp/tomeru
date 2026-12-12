@@ -206,5 +206,26 @@ export function bookRoutes(deps: BookRouteDeps): Hono<ApiEnv> {
     }
   });
 
+  // Undo for a highlight added by hand: set Archived? (nothing is deleted). Only rows without a
+  // Highlight ID, in DB_Highlights, so a highlight imported from Kindle cannot be hidden this way.
+  r.post('/v1/highlights/:id/archive', async (c) => {
+    try {
+      const id = c.req.param('id');
+      if (!/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(id)) throw new Invalid('"id" is not a Notion page ID');
+      const t = targets();
+      const page = await deps.client.request<Page>('GET', `/v1/pages/${id}`).catch((err: unknown) => {
+        if (err instanceof NotionError && (err.status === 404 || err.status === 400)) throw new Invalid('That highlight was not found');
+        throw err;
+      });
+      if (noDashes(page.parent?.data_source_id) !== noDashes(t.highlightsDataSourceId)) throw new Invalid('That highlight was not found');
+      if (readText(page.properties['Highlight ID']) !== '') throw new Invalid('Only highlights added by hand can be undone here');
+      await deps.client.request('PATCH', `/v1/pages/${page.id}`, { properties: { 'Archived?': { checkbox: true } } }, { idempotent: true });
+      return c.json({ archived: true });
+    } catch (err) {
+      if (err instanceof Invalid) return bad(c, err.message);
+      throw err;
+    }
+  });
+
   return r;
 }

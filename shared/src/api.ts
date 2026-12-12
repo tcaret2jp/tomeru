@@ -6,6 +6,8 @@ export type ApiVersion = 1;
 export interface HealthResponse {
   ok: true;
   version: string;
+  /** The Tailscale login the Pi saw, shown as "connected as". */
+  login: string;
 }
 
 /** Why the API said no. Shown on the connection screen. */
@@ -83,4 +85,8 @@ export interface NewHighlightResponse {
   id: string;
   /** True when this clientId had already been saved. */
   duplicate: boolean;
+}
+
+export interface ArchivedResponse {
+  archived: true;
 }

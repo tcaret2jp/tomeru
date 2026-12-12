@@ -170,6 +170,21 @@ describe('manual highlights', () => {
     expect(n.sources.get('H')).toHaveLength(0);
   });
 
+  it('undoes a highlight added by hand by archiving it, and nothing else', async () => {
+    const { app, n, bookId } = await withBook();
+    const id = (await (await post(app, '/v1/highlights', { bookId, text: 'q' })).json()).id as string;
+    const kindle = n.addRow('H', { Text: { title: [{ text: { content: 'from kindle' } }] }, 'Highlight ID': { rich_text: [{ text: { content: 'abc' } }] } });
+    expect((await post(app, `/v1/highlights/${kindle.id}/archive`, {})).status).toBe(400);
+    expect(n.sources.get('H')!.find((x) => x.id === kindle.id)!.properties['Archived?']).toBeUndefined();
+    expect((await post(app, `/v1/highlights/${bookId}/archive`, {})).status).toBe(400);
+    expect((await post(app, '/v1/highlights/not-an-id/archive', {})).status).toBe(400);
+    const res = await post(app, `/v1/highlights/${id}/archive`, {});
+    expect(res.status).toBe(200);
+    expect(n.sources.get('H')!.find((x) => x.id === id)!.properties['Archived?']!.checkbox).toBe(true);
+    // Again: still fine.
+    expect((await post(app, `/v1/highlights/${id}/archive`, {})).status).toBe(200);
+  });
+
   it('is owner-only and needs JSON', async () => {
     const { app, bookId } = await withBook();
     expect((await app.request('/v1/highlights', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(403);
