@@ -1,17 +1,17 @@
 name: Release
-# Runs only when a Release is published on GitHub. Nothing is shipped on a plain push.
+# Runs only when you push a version tag (vX.Y.Z). It creates the GitHub Release and ships it.
+# Nothing is shipped on a plain push to main.
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 permissions:
   contents: read
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: ${{ !github.event.release.prerelease && !github.event.release.draft }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,7 @@ jobs:
           npm test
       - name: Package the Pi service
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: scripts/package-release.sh "$TAG"
       - uses: actions/upload-artifact@v4
         with:
@@ -45,12 +45,17 @@ jobs:
         with:
           name: release-files
           path: release-out
-      - name: Attach the files to the Release
+      - name: Create the Release and attach the files
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-        run: gh release upload "$TAG" release-out/* --clobber --repo "$REPO"
+        run: |
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "$TAG" --notes "Marginalia $TAG"
+          gh release upload "$TAG" release-out/* --clobber --repo "$REPO"
+          # Published only after the files are attached.
+          gh release edit "$TAG" --repo "$REPO" --draft=false
       # The web app is deployed by Vercel from the `release` branch only (see docs/releasing.md).
       - uses: actions/checkout@v4
         with:
