@@ -46,9 +46,13 @@ function checkKey(kind: string, value: string): void {
   }
 }
 
-/** One sync at a time per pair of data sources, so two runs cannot both create the same row. */
+/** One sync or archive at a time per pair of data sources, so two runs cannot interleave. */
+export function targetKey(t: SyncTargets): string {
+  return `${t.booksDataSourceId}|${t.highlightsDataSourceId}`;
+}
+
 const running = new Map<string, Promise<unknown>>();
-function exclusive<T>(key: string, job: () => Promise<T>): Promise<T> {
+export function exclusive<T>(key: string, job: () => Promise<T>): Promise<T> {
   const run = (running.get(key) ?? Promise.resolve()).then(job);
   const tail = run.then(
     () => undefined,
@@ -149,8 +153,7 @@ export async function syncToNotion(
     checkKey('ASIN', h.asin);
     if (!uniqueHighlights.has(h.id)) uniqueHighlights.set(h.id, h);
   }
-  const key = `${targets.booksDataSourceId}|${targets.highlightsDataSourceId}`;
-  return exclusive(key, () => run(client, targets, [...uniqueBooks.values()], [...uniqueHighlights.values()]));
+  return exclusive(targetKey(targets), () => run(client, targets, [...uniqueBooks.values()], [...uniqueHighlights.values()]));
 }
 
 async function run(

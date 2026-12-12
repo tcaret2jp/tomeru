@@ -19,7 +19,10 @@ export async function queryAll(client: NotionClient, dataSourceId: string, filte
       { idempotent: true },
     );
     pages.push(...res.results);
-    cursor = res.has_more && res.next_cursor ? res.next_cursor : undefined;
-  } while (cursor);
+    if (!res.has_more) break;
+    // A scan that cannot continue must fail: a partial list would look like rows had vanished.
+    if (!res.next_cursor || res.next_cursor === cursor) throw new Error('Notion query did not give a usable next page cursor');
+    cursor = res.next_cursor;
+  } while (true);
   return pages;
 }
