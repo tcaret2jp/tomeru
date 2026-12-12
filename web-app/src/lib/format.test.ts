@@ -32,7 +32,7 @@ describe('health', () => {
 describe('inputs', () => {
   it('accepts Notion ids', () => {
     expect(isNotionId('11111111-2222-4333-8444-555555555555')).toBe(true);
-    expect(isNotionId('434fdf11aa0380b8a085000b782a9f8c')).toBe(true);
+    expect(isNotionId('11111111222243338444555555555555')).toBe(true);
     expect(isNotionId('https://www.notion.so/x')).toBe(false);
   });
   it('accepts only a bare https origin for the Pi', () => {

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SettingsError, SettingsStore, mergeSettings } from './settings.js';
 
-const ID = '434fdf11aa0380b8a085000b782a9f8c';
+const ID = '11111111222243338444555555555555';
 
 describe('mergeSettings', () => {
   it('changes only what is given', () => {
