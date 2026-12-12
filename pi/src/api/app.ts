@@ -2,9 +2,12 @@ import { Hono } from 'hono';
 import type { HealthResponse } from '@marginalia/shared';
 import { VERSION } from '../version.js';
 import { type ApiEnv, type GuardOptions, guard } from './guard.js';
+import { type RouteDeps, routes } from './routes.js';
 
 export interface AppDeps extends GuardOptions {
   version?: string;
+  /** Status, history, settings and imports. Left out in tests that only check access. */
+  routes?: RouteDeps;
 }
 
 /** The API. Routes for status, history, settings and imports are added by their own modules. */
@@ -17,6 +20,8 @@ export function createApp(deps: AppDeps): Hono<ApiEnv> {
     const body: HealthResponse & { login: string } = { ok: true, version: deps.version ?? VERSION, login: c.get('login') };
     return c.json(body);
   });
+
+  if (deps.routes) app.route('/', routes({ version: deps.version, ...deps.routes }));
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
   app.onError((err, c) => {

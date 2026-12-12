@@ -1,3 +1,5 @@
+import type { ImportEntry, HistoryEntry } from './history.js';
+
 /** The API version both sides agree on. Bump on breaking changes. */
 export type ApiVersion = 1;
 
@@ -18,4 +20,29 @@ export type ApiErrorCode =
 
 export interface ApiError {
   error: ApiErrorCode;
+  /** A short explanation written for the owner. Never contains secrets or highlight text. */
+  detail?: string;
+}
+
+export type AmazonState = 'unknown' | 'signed_in' | 'needs_login';
+
+export type NextImportReason = 'off' | 'interval' | 'daily' | 'after-quiet-hours' | 'overdue';
+
+export interface StatusResponse {
+  version: string;
+  /** Epoch-free: ISO 8601 strings. */
+  importing: { running: false } | { running: true; trigger: 'auto' | 'manual'; startedAt: string };
+  next: { at: string | null; reason: NextImportReason };
+  lastImport: ImportEntry | null;
+  lastSuccessfulImportAt: string | null;
+  amazon: AmazonState;
+}
+
+export interface HistoryResponse {
+  entries: HistoryEntry[];
+  hasMore: boolean;
+}
+
+export interface ImportStartedResponse {
+  started: true;
 }
