@@ -51,3 +51,9 @@ install -m 600 /dev/stdin ~/.config/marginalia/notion-token   # paste, then Ctrl
 ## Settings changed from the web app
 
 `settings.json` holds the import frequency (`hourly`, `every6h`, `daily`, `off`) and the Notion data source IDs for books and highlights. Change them from the web app's settings page rather than by hand.
+
+## Who can call the API
+
+The API listens on `127.0.0.1` only and trusts the `Tailscale-User-Login` header that `tailscale serve` adds. Anyone who reaches the API through your tailnet is identified by Tailscale, and a request from the web app also has to come from an origin in `allowedOrigins`.
+
+Limit: another process running as a user on the Pi itself can connect to `127.0.0.1` and set that header. This is accepted for a single-user Pi. Do not run other people's code on it, and do not expose the port with anything but `tailscale serve` (never Funnel).
