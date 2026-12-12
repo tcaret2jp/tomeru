@@ -1,0 +1,29 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vercel/
+
+# Environment files (a sanitized .env.example may be committed).
+.env
+.env.*
+!.env.example
+
+# Pi config, secrets and state live outside the repo (~/.config/marginalia,
+# ~/.local/state/marginalia). These patterns are a safety net in case a copy
+# ends up here.
+/config.json
+/settings.json
+*.local.json
+credentials*.json
+*-token
+*.token
+notion-token*
+cookies*.json
+storage-state*.json
+
+# Tool-local settings
+.claude/settings.local.json
+.idea/
+.vscode/*
+!.vscode/extensions.json

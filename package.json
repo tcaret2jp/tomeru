@@ -1,0 +1,27 @@
+{
+  "name": "marginalia",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Self-hosted Kindle highlights to Notion, running on a Raspberry Pi.",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "pi",
+    "web-app"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "tsc -b shared pi && npm run build -w web-app",
+    "typecheck": "tsc -b shared pi && npm run typecheck -w web-app",
+    "test": "vitest run",
+    "dev:pi": "npm run dev -w pi",
+    "dev:web": "npm run dev -w web-app"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

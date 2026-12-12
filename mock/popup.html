@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Marginalia 設定画面モック</title>
+<style>
+  :root {
+    --bg: #f4f3ef; --card: #ffffff; --ink: #24231f; --sub: #6f6c64; --line: #e4e1d8;
+    --accent: #7a4b2a; --ok: #2f7d4f; --ok-bg: #e7f3ec; --warn: #a3471f; --warn-bg: #fbece4;
+    --idle: #5b6573; --idle-bg: #eceff3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9d6cd; font: 13px/1.5 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: var(--ink); }
+  .stage { display: flex; gap: 24px; align-items: flex-start; padding: 24px; flex-wrap: wrap; }
+  .switcher { width: 220px; background: var(--card); border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .switcher h2 { font-size: 12px; margin: 0 0 8px; color: var(--sub); font-weight: 600; }
+  .switcher label { display: block; padding: 6px 4px; cursor: pointer; }
+  .switcher p { font-size: 11px; color: var(--sub); margin: 10px 0 0; }
+
+  .popup { width: 380px; background: var(--bg); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.22); overflow: hidden; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .brand { font-family: Georgia, "Hiragino Mincho ProN", serif; font-size: 17px; letter-spacing: .02em; }
+  .brand small { font-family: inherit; font-size: 11px; color: var(--sub); margin-left: 6px; }
+  .pill { font-size: 11px; padding: 2px 9px; border-radius: 99px; font-weight: 600; }
+  .pill.ok { color: var(--ok); background: var(--ok-bg); }
+  .pill.warn { color: var(--warn); background: var(--warn-bg); }
+  .pill.idle { color: var(--idle); background: var(--idle-bg); }
+
+  nav { display: flex; background: var(--card); border-bottom: 1px solid var(--line); }
+  nav button { flex: 1; border: 0; background: none; padding: 9px 0; font: inherit; color: var(--sub); cursor: pointer; border-bottom: 2px solid transparent; }
+  nav button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+
+  main { padding: 12px; display: grid; gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .card h3 { margin: 0 0 8px; font-size: 11px; color: var(--sub); font-weight: 600; letter-spacing: .04em; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+  .row span:first-child { color: var(--sub); }
+  .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .counts div { background: var(--bg); border-radius: 6px; padding: 6px; text-align: center; }
+  .counts b { display: block; font-size: 17px; }
+  .counts small { color: var(--sub); font-size: 10px; }
+
+  .alert { border-color: #efc7b2; background: var(--warn-bg); }
+  .alert h3 { color: var(--warn); }
+  .alert p { margin: 0 0 4px; }
+  .alert .fix { font-size: 12px; color: var(--sub); }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 7px; padding: 9px 6px; font: inherit; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn:active { transform: translateY(1px); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; font-weight: 600; color: var(--sub); font-size: 11px; padding: 4px 2px; border-bottom: 1px solid var(--line); }
+  td { padding: 6px 2px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+  .dot.ok { background: var(--ok); } .dot.ng { background: var(--warn); }
+  .reason { color: var(--warn); font-size: 11px; }
+
+  .field { display: grid; gap: 4px; margin-bottom: 10px; }
+  .field span { color: var(--sub); font-size: 12px; }
+  select, .field input { font: inherit; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; width: 100%; }
+  .note { font-size: 11px; color: var(--sub); margin: 0; }
+  .hidden { display: none; }
+  footer { padding: 8px 14px 12px; font-size: 10px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="switcher">
+    <h2>モックの状態を切り替える</h2>
+    <label><input type="radio" name="state" value="ok" checked> 正常</label>
+    <label><input type="radio" name="state" value="login"> ログイン切れ（入り直し失敗）</label>
+    <label><input type="radio" name="state" value="night"> 深夜の停止中</label>
+    <label><input type="radio" name="state" value="manual"> 自動で取り込まない</label>
+    <p>これは確認用のモックです。数字や日時はすべて仮のもので、Pi にはつながっていません。</p>
+  </div>
+
+  <div class="popup">
+    <header>
+      <div class="brand">Marginalia<small>Pi</small></div>
+      <span id="pill" class="pill ok">取り込み中ではありません</span>
+    </header>
+    <nav>
+      <button class="on" data-tab="status">状態</button>
+      <button data-tab="history">履歴</button>
+      <button data-tab="settings">設定</button>
+    </nav>
+
+    <!-- 状態 -->
+    <main id="tab-status">
+      <div id="alert" class="card alert hidden">
+        <h3>止まっている理由</h3>
+        <p id="alert-text"></p>
+        <p class="fix" id="alert-fix"></p>
+      </div>
+
+      <div class="card">
+        <h3>前回の取り込み</h3>
+        <div class="row"><span>日時</span><span id="last-at">12/12 15:00</span></div>
+        <div class="row"><span>結果</span><span id="last-result">成功</span></div>
+        <div class="counts">
+          <div><b id="c-add">3</b><small>追加</small></div>
+          <div><b id="c-upd">1</b><small>更新</small></div>
+          <div><b id="c-arc">0</b><small>Archived?</small></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>これから</h3>
+        <div class="row"><span>次の取り込み</span><span id="next-at">12/12 16:00</span></div>
+        <div class="row"><span>頻度</span><span id="freq-label">1 時間ごと</span></div>
+        <div class="row"><span>Amazon のログイン</span><span id="login">ログイン中</span></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" onclick="toast('今すぐ取り込むを押しました（モック）')">今すぐ取り込む</button>
+        <button class="btn" onclick="toast('Amazon に入り直すを押しました（モック）')">Amazon に入り直す</button>
+      </div>
+    </main>
+
+    <!-- 履歴 -->
+    <main id="tab-history" class="hidden">
+      <div class="card">
+        <h3>取り込みの履歴</h3>
+        <table>
+          <thead><tr><th>日時</th><th>結果</th><th class="num">追加</th><th class="num">更新</th><th class="num">Arch.</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+      <p class="note">何件まで残し、何件まで表示するかは未決です。</p>
+    </main>
+
+    <!-- 設定 -->
+    <main id="tab-settings" class="hidden">
+      <div class="card">
+        <h3>取り込み</h3>
+        <label class="field"><span>頻度</span>
+          <select id="freq">
+            <option value="1h">1 時間ごと</option>
+            <option value="6h">6 時間ごと</option>
+            <option value="1d">1 日 1 回</option>
+            <option value="off">自動で取り込まない</option>
+          </select>
+        </label>
+        <p class="note">深夜 2〜7 時は自動では取り込みません（固定）。</p>
+      </div>
+      <div class="card">
+        <h3>書き出し先の DB</h3>
+        <label class="field"><span>DB_Book</span><input value="https://www.notion.so/…（DB の URL）"></label>
+        <label class="field"><span>DB_Highlight</span><input value="https://www.notion.so/…（DB の URL）"></label>
+        <p class="note">Notion と 1Password のトークンは、ここでは入れません（Pi の中で設定）。</p>
+      </div>
+      <div class="actions">
+        <button class="btn primary" onclick="toast('保存しました（モック）')">保存</button>
+        <button class="btn" onclick="toast('元に戻しました（モック）')">元に戻す</button>
+      </div>
+    </main>
+
+    <footer id="toast">pi.example.ts.net ・ you として接続中</footer>
+  </div>
+</div>
+
+<script>
+  const history = {
+    ok: [
+      ['12/12 15:00', true, 3, 1, 0], ['12/12 14:00', true, 0, 0, 0], ['12/12 13:00', true, 5, 0, 1],
+      ['12/12 12:00', true, 0, 2, 0], ['12/12 11:00', true, 0, 0, 0], ['12/12 10:00', true, 12, 0, 0],
+    ],
+    login: [
+      ['12/12 15:00', false, 0, 0, 0, 'ログイン切れ・CAPTCHA'], ['12/12 14:00', false, 0, 0, 0, 'ログイン切れ・CAPTCHA'],
+      ['12/12 13:00', true, 5, 0, 1], ['12/12 12:00', true, 0, 2, 0],
+    ],
+  };
+  const states = {
+    ok:     { pill: ['ok', '正常'], last: ['12/12 15:00', '成功', 3, 1, 0], next: '12/12 16:00', freq: '1 時間ごと', login: 'ログイン中', alert: null, hist: 'ok' },
+    login:  { pill: ['warn', '止まっています'], last: ['12/12 15:00', '失敗', 0, 0, 0], next: '入り直すまで止まっています', freq: '1 時間ごと', login: '切れています',
+              alert: ['Amazon のログインが切れ、自動で入り直そうとしましたが CAPTCHA が出て通れませんでした。', '「Amazon に入り直す」を押しても通らないときは、Pi で手動ログインが必要です。'], hist: 'login' },
+    night:  { pill: ['idle', '深夜の停止中'], last: ['12/12 01:00', '成功', 0, 0, 0], next: '12/12 07:00（深夜の停止が明けたら）', freq: '1 時間ごと', login: 'ログイン中', alert: null, hist: 'ok' },
+    manual: { pill: ['idle', '自動取り込みオフ'], last: ['12/11 21:40', '成功', 2, 0, 0], next: '自動では取り込みません', freq: '自動で取り込まない', login: 'ログイン中', alert: null, hist: 'ok' },
+  };
+  const $ = id => document.getElementById(id);
+
+  function render(key) {
+    const s = states[key];
+    $('pill').className = 'pill ' + s.pill[0]; $('pill').textContent = s.pill[1];
+    [$('last-at').textContent, $('last-result').textContent, $('c-add').textContent, $('c-upd').textContent, $('c-arc').textContent] = s.last;
+    $('last-result').style.color = s.last[1] === '失敗' ? 'var(--warn)' : 'var(--ok)';
+    $('next-at').textContent = s.next; $('freq-label').textContent = s.freq; $('login').textContent = s.login;
+    $('alert').classList.toggle('hidden', !s.alert);
+    if (s.alert) { $('alert-text').textContent = s.alert[0]; $('alert-fix').textContent = s.alert[1]; }
+    $('freq').value = { '1 時間ごと': '1h', '自動で取り込まない': 'off' }[s.freq] || '1h';
+    $('history').innerHTML = history[s.hist].map(([at, ok, a, u, r, why]) =>
+      `<tr><td>${at}</td><td><span class="dot ${ok ? 'ok' : 'ng'}"></span>${ok ? '成功' : '失敗'}${why ? `<div class="reason">${why}</div>` : ''}</td>` +
+      `<td class="num">${a}</td><td class="num">${u}</td><td class="num">${r}</td></tr>`).join('');
+  }
+  document.querySelectorAll('input[name=state]').forEach(r => r.addEventListener('change', e => render(e.target.value)));
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    ['status', 'history', 'settings'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  }));
+  let t;
+  function toast(msg) {
+    const f = $('toast'), orig = 'pi.example.ts.net ・ you として接続中';
+    f.textContent = msg; clearTimeout(t); t = setTimeout(() => f.textContent = orig, 1800);
+  }
+  const q = new URLSearchParams(location.search);
+  const start = states[q.get('state')] ? q.get('state') : 'ok';
+  document.querySelector(`input[name=state][value=${start}]`).checked = true;
+  render(start);
+  if (q.get('tab')) document.querySelector(`nav button[data-tab=${q.get('tab')}]`)?.click();
+</script>
+</body>
+</html>

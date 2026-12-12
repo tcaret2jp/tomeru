@@ -1,0 +1,20 @@
+{
+  "name": "@marginalia/web-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "preact": "^10.27.0"
+  },
+  "devDependencies": {
+    "@marginalia/shared": "*",
+    "@preact/preset-vite": "^2.10.0",
+    "vite": "^7.1.0"
+  }
+}

@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Marginalia</title>
+<script>
+  // テーマは端末の設定に合わせる（?theme=light|dark はモック確認用の上書き）
+  (function () {
+    const o = new URLSearchParams(location.search).get('theme');
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => document.documentElement.dataset.theme = o === 'light' || o === 'dark' ? o : (mq.matches ? 'dark' : 'light');
+    apply(); mq.addEventListener('change', apply);
+  })();
+</script>
+<style>
+  /* 見た目は Craft 寄り（白黒・角丸のブロック・灰色の面）、操作は Notion 寄り */
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    --bg: #ffffff; --fill: #f4f4f6; --fill2: #e9e9ee; --ink: #1d1d1f; --sub: #86868b; --faint: rgba(60,60,67,.3);
+    --line: rgba(60,60,67,.1); --hover: rgba(120,120,128,.08); --press: rgba(120,120,128,.14);
+    --btn: #1d1d1f; --btn-ink: #ffffff;
+    --ok: #34a853; --warn: #e5484d; --idle: #8e8e93; --info: #3b82f6;
+    --warn-bg: rgba(229,72,77,.08); --info-bg: rgba(59,130,246,.08); --ok-bg: rgba(52,168,83,.12);
+    --upd: #f76b15; --upd-bg: #fff3ea; --upd-line: rgba(247,107,21,.22);
+    --glass: rgba(255,255,255,.7); --glass-border: rgba(0,0,0,.06);
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 28px rgba(0,0,0,.12);
+    --skel: rgba(120,120,128,.1); --skel-hi: rgba(255,255,255,.75);
+    --scrim: rgba(0,0,0,.28); --sheet: #ffffff;
+    --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.4,.64,1);
+  }
+  :root[data-theme=dark] {
+    --bg: #000000; --fill: #1c1c1e; --fill2: #2c2c2e; --ink: #f5f5f7; --sub: #8e8e93; --faint: rgba(235,235,245,.3);
+    --line: rgba(255,255,255,.09); --hover: rgba(255,255,255,.06); --press: rgba(255,255,255,.12);
+    --btn: #f5f5f7; --btn-ink: #000000;
+    --ok: #30d158; --warn: #ff5c5c; --idle: #8e8e93; --info: #64a8ff;
+    --warn-bg: rgba(255,92,92,.12); --info-bg: rgba(100,168,255,.12); --ok-bg: rgba(48,209,88,.16);
+    --upd: #ff8b3e; --upd-bg: #2b1607; --upd-line: rgba(255,139,62,.3);
+    --glass: rgba(36,36,38,.7); --glass-border: rgba(255,255,255,.08);
+    --shadow: 0 1px 2px rgba(0,0,0,.5), 0 10px 30px rgba(0,0,0,.6);
+    --skel: rgba(255,255,255,.07); --skel-hi: rgba(255,255,255,.1);
+    --scrim: rgba(0,0,0,.6); --sheet: #1c1c1e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100dvh; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+  input, textarea { font: inherit; color: inherit; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .press { transition: transform .3s var(--spring), background .15s, opacity .2s; }
+  .press:active { transform: scale(.96); }
+
+  /* 本体：ページ */
+  #app { position: relative; max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 40px) 20px calc(env(safe-area-inset-bottom) + 120px); }
+  .view { display: none; }
+  .view.on { display: block; }
+  .view.in-r { animation: inR .45s var(--ease); } .view.in-l { animation: inL .45s var(--ease); }
+  @keyframes inR { from { opacity: 0; transform: translateX(18px); } }
+  @keyframes inL { from { opacity: 0; transform: translateX(-18px); } }
+  #app.pre [data-s] { opacity: 0; }
+  #app.reveal [data-s] { animation: rise .6s var(--ease) both; animation-delay: calc(var(--d, 0) * 55ms + 60ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
+  h1.title { font-size: clamp(22px, 6.6vw, 26px); font-weight: 700; line-height: 1.15; margin: 0 0 20px; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+  h1.title .live { width: 8px; height: 8px; }
+  h3.h { font-size: 13px; font-weight: 600; color: var(--sub); margin: 30px 4px 8px; display: flex; align-items: center; gap: 6px; }
+  .card { background: var(--fill); border-radius: 14px; }
+
+  /* プロパティ（Craft のまとまったカード＋Notion のクリックして編集） */
+  .props { padding: 4px; }
+  .prop { display: flex; align-items: center; min-height: 44px; position: relative; }
+  .prop + .prop::before { content: ""; position: absolute; top: 0; left: 44px; right: 12px; border-top: 1px solid var(--line); }
+  .prop .k { width: clamp(88px, 27vw, 128px); flex: none; display: flex; align-items: center; gap: clamp(6px, 2vw, 10px); padding: 0 clamp(6px, 2.4vw, 10px); color: var(--sub); font-size: clamp(13px, 3.8vw, 15px); white-space: nowrap; }
+  .prop .k svg { width: 18px; height: 18px; }
+  .prop .v { flex: 1; min-width: 0; min-height: 36px; margin: 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 4px clamp(6px, 2.4vw, 10px); border-radius: 9px; font-size: clamp(13.5px, 3.9vw, 15px); transition: background .15s; }
+  .prop .v.edit { cursor: text; }
+  .prop .v.edit:hover, .prop .v.edit:focus-within { background: var(--hover); }
+  .prop .v input { width: 100%; border: 0; outline: 0; background: transparent; font-size: 16px; }
+  .prop .v input::placeholder { color: var(--faint); }
+  .rel { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; cursor: pointer; }
+  .rel .cv { width: 18px; height: 25px; border-radius: 3px; background: linear-gradient(160deg, #a1a1a6, #48484a); flex: none; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .rel b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rel.flip { animation: flip .5s var(--ease); }
+  @keyframes flip { 45% { transform: translateY(-6px); opacity: 0; } 55% { transform: translateY(6px); opacity: 0; } }
+  .tag { display: inline-flex; align-items: center; height: 26px; padding: 0 clamp(7px, 2.4vw, 10px); border-radius: 8px; background: var(--fill2); font-size: clamp(12px, 3.5vw, 13.5px); white-space: nowrap; }
+  .tag.opt { color: var(--sub); background: transparent; box-shadow: inset 0 0 0 1px var(--line); transition: all .25s var(--ease), transform .3s var(--spring); }
+  .tag.opt.on { color: var(--ink); background: var(--fill2); box-shadow: none; }
+  .tag.opt:active { transform: scale(.92); }
+  .tag.ok { color: var(--ok); } .tag.ng { color: var(--warn); }
+
+  /* 本文（ハイライト入力）：ページに直接書く */
+  .body { position: relative; margin-top: 20px; }
+  #hl { display: block; width: 100%; min-height: 150px; resize: none; border: 0; outline: 0; background: transparent; font-size: clamp(16px, 4.9vw, 19px); line-height: 1.65; padding: 2px 4px; caret-color: var(--ink); letter-spacing: -.005em; }
+  #hl::placeholder { color: var(--faint); }
+  .body .flash { position: absolute; inset: -6px; border-radius: 12px; background: var(--hover); opacity: 0; pointer-events: none; }
+  .body .flash.go { animation: flash .6s var(--ease); }
+  @keyframes flash { 30% { opacity: 1; } }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .count { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; margin-right: auto; padding-left: 4px; }
+  .kbd { font-size: 12px; color: var(--faint); }
+
+  /* スラッシュメニュー（Notion の /） */
+  .slash { position: absolute; z-index: 30; left: 0; top: 40px; width: 250px; padding: 6px; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow);
+    transform-origin: top left; transform: scale(.94) translateY(-4px); opacity: 0; pointer-events: none; transition: transform .25s var(--spring), opacity .15s; }
+  .slash.on { transform: none; opacity: 1; pointer-events: auto; }
+  .slash .lab { font-size: 12px; color: var(--sub); padding: 6px 8px 4px; }
+  .slash button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 8px; font-size: 14px; text-align: left; }
+  .slash button .ic { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: var(--fill); }
+  .slash button small { display: block; font-size: 12px; color: var(--sub); }
+  .slash button.cur, .slash button:hover { background: var(--hover); }
+
+  /* ボタン */
+  .btn { position: relative; overflow: hidden; height: 40px; padding: 0 clamp(10px, 3.4vw, 16px); border-radius: 12px; font-size: clamp(13px, 3.8vw, 15px); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap;
+    background: var(--fill); transition: transform .3s var(--spring), background .15s, opacity .2s; }
+  .btn:hover { background: var(--fill2); }
+  .btn.primary { background: var(--btn); color: var(--btn-ink); }
+  .btn.primary:hover { opacity: .86; }
+  .btn:disabled { opacity: .3; cursor: default; }
+  .btn .lbl, .btn .spin, .btn .ck { transition: opacity .2s, transform .3s var(--spring); }
+  .btn .spin, .btn .ck { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transform: scale(.5); }
+  .btn .spin span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+  .btn.busy .lbl, .btn.done .lbl { opacity: 0; transform: scale(.6); }
+  .btn.busy .spin, .btn.done .ck { opacity: 1; transform: scale(1); }
+  .btn .ck path { stroke-dasharray: 24; stroke-dashoffset: 24; }
+  .btn.done .ck path { animation: draw .4s .05s var(--ease) forwards; }
+  .btn .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(127,127,127,.28); }
+  .btn.running .bar { animation: fill 2.4s var(--ease) forwards; }
+  .btn.running svg { animation: spin 1s linear infinite; }
+  .btn.wide { width: 100%; height: 46px; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fill { to { width: 100%; } }
+
+  /* 足したハイライト：Craft のカード＋Notion のブロック操作 */
+  .quotes { display: grid; gap: 8px; }
+  .quote { position: relative; padding: 14px 16px 12px 20px; border-radius: 14px; background: var(--fill); transition: background .2s, transform .3s var(--spring); }
+  .quote::before { content: ""; position: absolute; left: 10px; top: 16px; bottom: 16px; width: 2.5px; border-radius: 2px; background: var(--ink); opacity: .8; }
+  .quote p { margin: 0 0 6px; font-size: clamp(14.5px, 4.2vw, 16px); line-height: 1.65; }
+  .quote .m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; color: var(--sub); }
+  .quote .st { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; }
+  .quote .st svg { width: 14px; height: 14px; }
+  .st.sent { color: var(--ok); } .st.pending { color: var(--idle); }
+  .handle { position: absolute; left: -30px; top: 12px; display: flex; gap: 0; opacity: 0; transition: opacity .15s; color: var(--faint); }
+  .handle span { width: 22px; height: 24px; display: grid; place-items: center; border-radius: 5px; cursor: grab; }
+  .handle span:hover { background: var(--hover); color: var(--sub); }
+  @media (hover: hover) and (min-width: 760px) { .quote:hover .handle { opacity: 1; } }
+  .quote.enter { animation: drop .6s var(--spring); }
+  .quote.leave { animation: leave .35s var(--ease) forwards; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-16px) scale(.97); } }
+  @keyframes leave { to { opacity: 0; transform: scale(.96); height: 0; } }
+  .st.flip { animation: pop .45s var(--spring); }
+  @keyframes pop { 0% { transform: scale(.4); opacity: 0; } }
+
+  /* 状態 */
+  .callout { display: flex; gap: 12px; padding: 16px; border-radius: 14px; background: var(--fill); margin-bottom: 10px; }
+  .callout > .ic { flex: none; margin-top: 2px; }
+  .callout b { display: block; font-weight: 600; }
+  .callout p { margin: 2px 0 0; font-size: clamp(12.5px, 3.6vw, 14px); color: var(--sub); }
+  .callout.warn { background: var(--warn-bg); } .callout.warn > .ic { color: var(--warn); }
+  .callout.info { background: var(--info-bg); } .callout.info > .ic { color: var(--info); }
+  .callout.hero { align-items: center; padding: 18px; }
+  .callout.hero b { font-size: clamp(16px, 4.9vw, 19px); }
+  .stico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; position: relative; flex: none; }
+  .stico svg { width: 22px; height: 22px; stroke-width: 2.3; }
+  .stico.ok { background: var(--ok); } .stico.warn { background: var(--warn); } .stico.idle { background: var(--idle); }
+  .stico::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid; opacity: 0; }
+  .stico.ok::after { border-color: var(--ok); animation: ping 2.8s var(--ease) infinite; }
+  .stico.warn::after { border-color: var(--warn); animation: ping 1.6s var(--ease) infinite; }
+  @keyframes ping { 0% { transform: scale(.7); opacity: .7; } 80%, 100% { transform: scale(1.45); opacity: 0; } }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .nums div { background: var(--fill); border-radius: 14px; padding: 12px clamp(10px, 3.4vw, 14px); min-width: 0; }
+  .nums b { display: block; font-size: clamp(20px, 6.6vw, 26px); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .nums small { color: var(--sub); font-size: clamp(11px, 3.2vw, 12.5px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .num.bump { animation: bump .5s var(--spring); display: inline-block; }
+  @keyframes bump { 40% { transform: scale(1.3); } }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .btnrow .btn { flex: 1 1 150px; }
+  @media (max-width: 380px) {
+    #v-settings .prop:has(input) { flex-wrap: wrap; padding-top: 6px; }
+    #v-settings .prop:has(input) .v { flex-basis: 100%; margin-top: 0; min-height: 32px; }
+    #v-settings .prop:has(input) .k { width: auto; }
+  }
+  /* Version 行：アイコンだけの「確かめる」 */
+  .vrow { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+  .vrow > span { min-width: 0; }
+  .vrow > span > span { white-space: nowrap; }
+  .icbtn { flex: none; width: 30px; height: 30px; border-radius: 9px; display: inline-grid; place-items: center; color: var(--sub); background: var(--fill2); transition: transform .2s var(--spring), color .2s; }
+  .icbtn:active { transform: scale(.9); }
+  .icbtn svg.i { width: 16px; height: 16px; }
+  .icbtn.running svg { animation: spin .9s linear infinite; }
+  .icbtn.done { background: var(--ok-bg); color: var(--ok); }
+
+  /* 新しいバージョンのお知らせ（オレンジ、1 行だけ） */
+  .updsec { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; margin-bottom: 10px; border-radius: 12px; overflow: hidden; cursor: pointer;
+    background: var(--upd-bg); box-shadow: inset 0 0 0 1px var(--upd-line); color: var(--upd); font-weight: 600; font-size: clamp(13px, 3.8vw, 14.5px); white-space: nowrap;
+    animation: secin .6s var(--spring) both; transition: opacity .4s, transform .5s var(--ease), height .5s var(--ease), margin .5s var(--ease); }
+  .updsec.gone { opacity: 0; transform: scale(.97); height: 0; margin-bottom: 0; }
+  @keyframes secin { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  .updsec .udot { position: relative; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--upd); }
+  .updsec .udot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--upd); animation: ping 1.8s var(--ease) infinite; }
+  .updsec .ut { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .updsec .uv { font-variant-numeric: tabular-nums; }
+  .updsec .ugo { flex: none; color: var(--upd); opacity: .7; font-weight: 600; animation: bob 1.6s var(--ease) infinite; }
+  .prop.flash { animation: rowflash 1.2s var(--ease); border-radius: 12px; }
+  @keyframes rowflash { 0%, 40% { background: var(--upd-bg); box-shadow: inset 0 0 0 1px var(--upd-line); } }
+
+  /* 進むボタン：途中はアイコンだけ、最後だけ「完了しました」が右へ伸びる */
+  /* Version 行のアップデートボタン：「確かめる」と同じ大きさ・同じ灰色。途中はアイコンだけ、完了だけ右へ伸びる */
+  .pbtn { position: relative; overflow: hidden; height: 30px; min-width: 30px; padding: 0 10px; border-radius: 9px; flex: none; background: var(--fill2); color: var(--ink);
+    font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+    transition: width .55s var(--ease), padding .4s var(--ease), transform .2s var(--spring), opacity .2s; }
+  .pbtn:active { transform: scale(.94); }
+  .pbtn.out { opacity: 0; transform: scale(.85); }
+  .pbtn .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(127,127,127,.28); transition: width .7s var(--ease), opacity .3s; }
+  .toast .okc { color: var(--ok); }
+  .pbtn.done { background: var(--ok-bg); color: var(--ok); transition: width .55s var(--ease), padding .4s var(--ease), background .35s, color .35s; }
+  .pbtn.done .fill { opacity: 0; }
+  .pbtn > :not(.fill) { position: relative; }
+  .pbtn .stepic { display: grid; place-items: center; animation: popin .35s var(--spring); }
+  .pbtn .stepic svg, .pbtn > svg.i { width: 16px; height: 16px; }
+  .pbtn .stepic.bob svg { animation: bob .8s var(--ease) infinite; }
+  @keyframes bob { 50% { transform: translateY(2px); } }
+  @keyframes popin { from { transform: scale(.4); opacity: 0; } }
+  .pbtn .donelbl { clip-path: inset(0 100% 0 0); animation: reveal .7s var(--ease) .1s forwards; }
+  @keyframes reveal { to { clip-path: inset(0 0 0 0); } }
+  .ckc { width: 16px; height: 16px; flex: none; }
+  .ckc circle { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-dasharray: 57; stroke-dashoffset: 57; transform: rotate(-90deg); transform-origin: center; animation: draw .7s var(--ease) forwards; }
+  .ckc path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; animation: draw .35s var(--ease) .55s forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
+
+  /* 状態ページ：見出しがトップに磁石のようにくっつく（慣性スクロールはそのまま、近づくと吸い付く） */
+  html.snap { scroll-snap-type: y proximity; }
+  /* 近くで止まりそうなら吸い付く。強くはじいて通り過ぎるときは、下の JS が見出しの線でつかまえる */
+  .snapsec { scroll-snap-align: start; }
+  #secStatus { scroll-margin-top: 40px; }
+  .sticky-h { position: sticky; top: 0; z-index: 10; margin-left: -20px; margin-right: -20px; padding: calc(env(safe-area-inset-top) + 10px) 20px 10px;
+    background: color-mix(in srgb, var(--bg) 84%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+    transition: box-shadow .3s, opacity .3s, transform .45s var(--spring); }
+  .sticky-h .lbl { display: inline-flex; align-items: baseline; gap: 8px; transform-origin: left center; transition: transform .5s var(--spring); }
+  .sticky-h.stuck { box-shadow: 0 1px 0 var(--line); }
+  h1.sticky-h { margin: 0 -20px 10px; padding-top: 10px; }
+  h1.sticky-h.stuck .lbl { transform: scale(.8); }
+  h1.sticky-h.covered { opacity: 0; transform: translateY(-30%); }
+  h2.sticky-h { z-index: 11; font-size: clamp(22px, 6.6vw, 26px); font-weight: 700; line-height: 1.15; letter-spacing: -.02em; margin-top: 0; margin-bottom: 10px; padding-top: 10px; }
+  .histsec { min-height: 100dvh; margin-top: 26px; }   /* 履歴の見出しがトップまで届くように */
+  h2.sticky-h small { font-size: 13px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
+  h2.sticky-h.stuck .lbl { transform: scale(.8); }
+  .sticky-h.snap .lbl { animation: magnet .6s var(--spring); }
+  @keyframes magnet { 0% { transform: translateY(10px) scale(1); } 60% { transform: translateY(-2px) scale(var(--sc, .8)); } }
+  .sticky-h { --sc: .8; }
+
+  /* 履歴：Notion のテーブル */
+  .tblwrap { padding: 4px 6px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: clamp(12.5px, 3.7vw, 14px); }
+  .tbl th { text-align: left; font-weight: 500; color: var(--sub); font-size: 12.5px; padding: 10px 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .tbl td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .tbl tbody tr:last-child td { border-bottom: 0; }
+  .tbl td.n, .tbl th.n { text-align: right; font-variant-numeric: tabular-nums; width: clamp(34px, 11vw, 46px); }
+  .tbl td.t { font-variant-numeric: tabular-nums; white-space: nowrap; width: 60px; font-weight: 500; }
+  .tbl tbody tr.new { animation: rise .45s var(--ease) both; animation-delay: calc(var(--d) * 22ms + 60ms); }
+  .more-btn { width: 100%; height: 44px; margin-top: 6px; border-radius: 10px; color: var(--sub); font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .15s, opacity .3s; }
+  .more-btn:hover { background: var(--hover); color: var(--ink); }
+  .more-btn.hide { opacity: 0; pointer-events: none; height: 0; margin: 0; overflow: hidden; }
+  .more-btn .ar { display: inline-block; animation: nudge 1.6s var(--ease) infinite; }
+  @keyframes nudge { 50% { transform: translateY(3px); } }
+  .tbl tr.grp td { border-bottom: 0; padding: 16px 8px 4px; font-weight: 600; font-size: 12.5px; color: var(--sub); }
+  .tbl tr:not(.grp) td:first-child { border-radius: 8px 0 0 8px; } .tbl tr:not(.grp) td:last-child { border-radius: 0 8px 8px 0; }
+  .tbl tr:not(.grp):hover td { background: var(--hover); }
+  .res { display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+  .dot.warn { background: var(--warn); } .dot.idle { background: var(--idle); }
+  .why { display: block; color: var(--warn); font-size: 12px; }
+  .upd { color: var(--info); }
+  .zero { color: var(--faint); }
+  .tbl tr.enter { animation: drop .5s var(--spring); }
+
+  /* セレクト */
+  .sel { position: relative; cursor: pointer !important; }
+  .menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 230px; padding: 6px; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow);
+    transform-origin: top left; transform: scale(.94) translateY(-4px); opacity: 0; pointer-events: none; transition: transform .25s var(--spring), opacity .15s; }
+  .menu.on { transform: none; opacity: 1; pointer-events: auto; }
+  .menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 8px; font-size: 14px; text-align: left; }
+  .menu button:hover { background: var(--hover); }
+  .menu button .ok { margin-left: auto; opacity: 0; }
+  .menu button.on .ok { opacity: 1; }
+  .note { font-size: 13px; color: var(--sub); margin: 10px 6px 0; }
+
+  /* メニュー：アイコンだけの小さな浮かぶバー */
+  .dock { position: fixed; z-index: 20; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translateX(-50%);
+    display: flex; gap: 2px; padding: 5px; border-radius: 22px; background: var(--glass); border: 1px solid var(--glass-border); box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); transition: opacity .5s var(--ease), transform .6s var(--spring); }
+  .dock button { position: relative; z-index: 1; width: 44px; height: 34px; display: grid; place-items: center; color: var(--faint); transition: color .25s; }
+  .dock button svg { width: 20px; height: 20px; }
+  .dock button.on { color: var(--ink); }
+  .dock button.on svg { animation: bump .45s var(--spring); }
+  .dock .ind { position: absolute; top: 5px; left: 5px; width: 44px; height: 34px; border-radius: 17px; background: var(--press); transition: transform .5s var(--spring); }
+  .dock .pip { position: absolute; top: 5px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--bg); transform: scale(0); transition: transform .35s var(--spring); }
+  .dock .pip.on { transform: scale(1); }
+  .dock .pip.upd { background: var(--upd); }
+  body.booting .dock { opacity: 0; transform: translateX(-50%) translateY(14px); pointer-events: none; }
+
+  /* 全画面スケルトン */
+  #skeleton { position: fixed; inset: 0; z-index: 15; background: var(--bg); transition: opacity .6s var(--ease); }
+  #skeleton.out { opacity: 0; pointer-events: none; }
+  #skeleton .wrap { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 40px) 20px 0; }
+  .sk { position: relative; overflow: hidden; background: var(--skel); border-radius: 8px; }
+  .sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, var(--skel-hi), transparent); animation: shimmer 1.4s infinite; }
+  @keyframes shimmer { to { transform: translateX(100%); } }
+  .sk-dock { position: fixed !important; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translateX(-50%); width: 146px; height: 46px; border-radius: 22px; }
+
+  /* ログイン中（全画面） */
+  .conn { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: grid; place-items: center; padding: 24px; transition: opacity .5s var(--ease), transform .6s var(--ease); }
+  .conn.gone { display: none; }
+  .conn[data-s=leave] { opacity: 0; transform: scale(1.04); pointer-events: none; }
+  .conn-box { width: min(84vw, 320px); text-align: center; animation: connIn .6s var(--spring); }
+  @keyframes connIn { from { transform: translateY(12px); opacity: 0; } }
+  .conn[data-s=fail] .conn-box { animation: shake .5s var(--ease); }
+  @keyframes shake { 15%, 55% { transform: translateX(-8px); } 35%, 75% { transform: translateX(8px); } }
+  .conn-ico { position: relative; width: 88px; height: 88px; margin: 0 auto 24px; display: grid; place-items: center; color: var(--ink); }
+  .conn-ico > * { position: absolute; display: none; }
+  .radar { inset: 30px; border-radius: 50%; background: currentColor; }
+  .radar.r1, .radar.r2, .radar.r3 { background: none; border: 1.5px solid currentColor; inset: 0; }
+  .conn[data-s=s1] .radar { display: block; }
+  .conn[data-s=s1] .radar.r1 { animation: radar 2.1s var(--ease) infinite; }
+  .conn[data-s=s1] .radar.r2 { animation: radar 2.1s .7s var(--ease) infinite; }
+  .conn[data-s=s1] .radar.r3 { animation: radar 2.1s 1.4s var(--ease) infinite; }
+  .conn[data-s=s1] .radar:not(.r1):not(.r2):not(.r3) { animation: breathe 1.4s ease-in-out infinite; }
+  @keyframes radar { from { transform: scale(.3); opacity: .8; } to { transform: scale(1.15); opacity: 0; } }
+  .ring { width: 88px; height: 88px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 110 170; }
+  .ring.bg { stroke: var(--skel); stroke-dasharray: none; }
+  .finger { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .conn[data-s=s2] .ring { display: block; } .conn[data-s=s2] .ring:not(.bg) { animation: spin 1.1s linear infinite; }
+  .conn[data-s=s2] .finger { display: block; animation: breathe 1.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(.84); opacity: .55; } }
+  .okc, .ngc { inset: 8px; border-radius: 50%; display: grid !important; place-items: center; transform: scale(0); transition: transform .55s var(--spring); }
+  .okc { background: var(--ok); } .ngc { background: var(--warn); }
+  .okc svg, .ngc svg { width: 36px; height: 36px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .okc path { stroke-dasharray: 24; stroke-dashoffset: 24; }
+  .conn[data-s=done] .okc, .conn[data-s=leave] .okc { transform: scale(1); }
+  .conn[data-s=done] .okc path, .conn[data-s=leave] .okc path { animation: draw .45s .2s var(--ease) forwards; }
+  .conn[data-s=fail] .ngc { transform: scale(1); }
+  .conn-txt b { display: block; font-size: 19px; font-weight: 600; transition: opacity .2s, transform .3s var(--ease); }
+  .conn-txt small { display: block; margin-top: 2px; font-size: 13px; color: var(--sub); min-height: 1.5em; }
+  .conn-txt.swap b { opacity: 0; transform: translateY(5px); }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 20px auto 0; width: 150px; }
+  .steps i { height: 3px; border-radius: 2px; background: var(--skel); position: relative; overflow: hidden; }
+  .steps i::after { content: ""; position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform .9s var(--ease); }
+  .steps i.go::after { transform: scaleX(1); }
+  .steps i.ng::after { background: var(--warn); transform: scaleX(1); }
+  .conn[data-s=done] .steps i::after, .conn[data-s=leave] .steps i::after { background: var(--ok); }
+  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s var(--ease), opacity .3s; opacity: 0; }
+  .fold.open { grid-template-rows: 1fr; opacity: 1; }
+  .fold > div { overflow: hidden; }
+  .more p { margin: 18px 0 14px; font-size: 14px; color: var(--sub); }
+
+  /* シート（本を選ぶ） */
+  .scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(100vw, 520px); max-height: 80dvh; overflow: auto; background: var(--sheet);
+    border-radius: 20px 20px 0 0; padding: 8px 12px calc(env(safe-area-inset-bottom) + 18px); box-shadow: var(--shadow);
+    transform: translate(-50%, 105%); transition: transform .5s var(--spring); }
+  .sheet.on { transform: translate(-50%, 0); }
+  @media (min-width: 760px) { .sheet { bottom: auto; top: 16vh; border-radius: 16px; transform: translate(-50%, -8px) scale(.97); opacity: 0; pointer-events: none; transition: transform .3s var(--spring), opacity .2s; } .sheet.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; } .grab { display: none; } }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--faint); margin: 2px auto 12px; }
+  .sheet .lab { font-size: 12.5px; color: var(--sub); padding: 10px 8px 4px; }
+  .search { display: flex; align-items: center; gap: 8px; height: 40px; border-radius: 11px; padding: 0 12px; background: var(--fill); color: var(--sub); }
+  .search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 15px; }
+  .brow { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; text-align: left; animation: rise .35s var(--ease) both; animation-delay: calc(var(--d) * 30ms); }
+  .brow:hover, .brow.sel { background: var(--hover); }
+  .brow .cv { width: 24px; height: 34px; border-radius: 3px; background: linear-gradient(160deg, #a1a1a6, #48484a); flex: none; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .brow .meta { flex: 1; min-width: 0; } .brow .bt { font-size: 15px; font-weight: 500; } .brow .ba { font-size: 12.5px; color: var(--sub); }
+  .brow .n { font-size: 12px; color: var(--faint); }
+  .addrow { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 10px; color: var(--sub); font-size: 15px; }
+  .addrow:hover { background: var(--hover); }
+  .nb .props { margin: 4px 0 10px; }
+
+  /* 最初の URL 入力 */
+  .setup { position: fixed; z-index: 35; inset: 0; background: var(--bg); display: grid; place-items: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity .35s; }
+  .setup.on { opacity: 1; pointer-events: auto; }
+  .setup > div { width: min(100%, 380px); }
+
+  /* トースト（Notion の「元に戻す」つき） */
+  .toasts { position: fixed; z-index: 50; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 76px); transform: translateX(-50%); display: grid; gap: 6px; width: min(calc(100vw - 40px), 380px); pointer-events: none; }
+  .toast { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 13px; font-size: 14px; background: var(--btn); color: var(--btn-ink); box-shadow: var(--shadow); animation: tin .45s var(--spring); pointer-events: auto; }
+  .toast span { flex: 1; }
+  .toast button { font-weight: 600; opacity: .7; } .toast button:hover { opacity: 1; }
+  .toast.out { animation: tout .3s var(--ease) forwards; }
+  .toast svg { width: 16px; height: 16px; }
+  @keyframes tin { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+  @keyframes tout { to { opacity: 0; transform: translateY(8px); } }
+
+  .opt { display: flex; align-items: center; gap: 10px; }
+  .opt input { accent-color: var(--ink); margin: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body class="booting">
+
+<!-- 全画面スケルトン -->
+<div id="skeleton">
+  <div class="wrap">
+    <div class="sk" style="height:38px;width:44%;margin-bottom:24px"></div>
+    <div class="sk" style="height:184px;border-radius:14px;margin-bottom:24px"></div>
+    <div class="sk" style="height:22px;width:38%;margin-bottom:130px"></div>
+    <div class="sk" style="height:14px;width:22%;margin:0 4px 12px"></div>
+    <div class="sk" style="height:92px;border-radius:14px;margin-bottom:8px"></div>
+    <div class="sk" style="height:70px;border-radius:14px"></div>
+  </div>
+  <div class="sk sk-dock"></div>
+</div>
+
+<!-- ログイン中（全画面） -->
+<div class="conn gone" id="conn" data-s="s1">
+  <div class="conn-box">
+    <div class="conn-ico">
+      <span class="radar"></span><span class="radar r1"></span><span class="radar r2"></span><span class="radar r3"></span>
+      <svg class="ring bg" viewBox="0 0 88 88"><circle cx="44" cy="44" r="40"/></svg>
+      <svg class="ring" viewBox="0 0 88 88"><circle cx="44" cy="44" r="40"/></svg>
+      <svg class="finger" viewBox="0 0 24 24"><path d="M12 11v4M8.5 8.5A5 5 0 0 1 17 12v2M7 12v2a5 5 0 0 0 1 3M12 19a7 7 0 0 0 1.5-.3"/></svg>
+      <span class="okc"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      <span class="ngc"><svg viewBox="0 0 24 24"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg></span>
+    </div>
+    <div class="conn-txt" id="connTxt"><b id="connTitle">Pi につないでいます</b><small id="connSub">pi.example.ts.net</small></div>
+    <div class="steps"><i></i><i></i><i></i></div>
+    <div class="fold" id="connMore"><div class="more"><p id="connDetail"></p>
+      <button class="btn wide press" id="retry"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>もう一度</button></div></div>
+  </div>
+</div>
+
+<div class="setup" id="setup"><div>
+  <h1 class="title" style="font-size:28px">Pi の URL</h1>
+  <div class="card props"><div class="prop"><label class="v edit"><input id="piUrl" placeholder="https://〇〇〇.ts.net" inputmode="url" autocomplete="off"></label></div></div>
+  <p class="note">このブラウザにだけ保存します。</p>
+  <button class="btn primary wide press" id="setupGo" style="margin-top:18px"><span class="lbl">つなぐ</span></button>
+</div></div>
+
+<main id="app" class="pre">
+  <!-- 足す -->
+  <section class="view on" id="v-add">
+    <h1 class="title" data-s style="--d:0">ハイライト</h1>
+    <div class="card props" data-s style="--d:1">
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h12"/></svg>Book</div>
+        <button class="v edit" id="bookBtn" style="text-align:left;cursor:pointer"><span class="rel" id="rel"><span class="cv"></span><b id="bTitle"></b></span></button></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></svg>Page</div>
+        <label class="v edit"><input id="pg" inputmode="numeric" placeholder="空"></label></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Note</div>
+        <label class="v edit"><input id="note" placeholder="空"></label></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1"/></svg>Tags</div>
+        <div class="v" id="tags"></div></div>
+    </div>
+    <div class="body" data-s style="--d:2">
+      <textarea id="hl" placeholder="ハイライトを入力、/ でコマンド"></textarea><div class="flash" id="flash"></div>
+      <div class="slash" id="slash"></div>
+    </div>
+    <div class="actions" data-s style="--d:3">
+      <span class="count" id="cnt">0 文字</span>
+      <span class="kbd">⌘ Enter</span>
+      <button class="btn primary press" id="save" disabled><span class="lbl">足す</span><span class="spin"><span></span></span>
+        <span class="ck"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
+    </div>
+    <h3 class="h" data-s style="--d:4">今日 <span id="todayN"></span></h3>
+    <div class="quotes" id="recent"></div>
+  </section>
+
+  <!-- 状態 -->
+  <section class="view" id="v-status">
+    <div class="snapsec" id="secStatus">
+    <h1 class="title sticky-h" id="hStatus"><span class="lbl">状態</span></h1>
+    <div id="banners"></div>
+    <div class="callout hero" id="hero"></div>
+    <div class="nums">
+      <div><b class="num" id="n-add">0</b><small>追加</small></div>
+      <div><b class="num" id="n-upd">0</b><small>更新</small></div>
+      <div><b class="num" id="n-arc">0</b><small>Archived?</small></div>
+    </div>
+    <div class="card props">
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>前回</div><div class="v" id="lastAt"></div></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M4 9h16M5 5h14v15H5z"/></svg>次回</div><div class="v" id="rNext"></div></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg>Amazon</div><div class="v" id="rLogin"></div></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg>Version</div><div class="v" id="rVer"></div></div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary press" id="runNow"><span class="bar"></span><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span id="runLbl">今すぐ取り込む</span></button>
+      <button class="btn press" id="relogin"><span class="bar"></span><svg class="i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg><span id="reLbl">Amazon に入り直す</span></button>
+    </div>
+    </div>
+    <div class="histsec snapsec">
+    <h2 class="sticky-h" id="hHist"><span class="lbl">履歴 <small id="histN"></small></span></h2>
+    <div class="card tblwrap">
+      <table class="tbl">
+        <thead><tr><th>時刻</th><th>結果</th><th class="n">追加</th><th class="n">更新</th><th class="n">Arch.</th></tr></thead>
+        <tbody id="hist"></tbody>
+      </table>
+      <button class="more-btn" id="moreBtn"><span class="ar">↓</span> さらに読み込む</button>
+    </div>
+    <p class="note">90 日分を Pi に保存しています。見出しを一番上までスクロールすると、全件を出します。</p>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="view" id="v-settings">
+    <h1 class="title">設定</h1>
+    <h3 class="h" style="margin-top:0">取り込み</h3>
+    <div class="card props">
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>頻度</div>
+        <div class="v edit sel" id="freqSel" tabindex="0"><span class="tag" id="freqTag"></span><div class="menu" id="freqMenu"></div></div></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>深夜</div><div class="v"><span class="tag">2:00〜7:00 は止める</span></div></div>
+    </div>
+    <h3 class="h">書き出し先</h3>
+    <div class="card props">
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M10 10v10"/></svg>DB_Book</div><label class="v edit"><input value="https://www.notion.so/…"></label></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M10 10v10"/></svg>DB_Highlight</div><label class="v edit"><input value="https://www.notion.so/…"></label></div>
+    </div>
+    <h3 class="h">Pi</h3>
+    <div class="card props">
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>URL</div><label class="v edit"><input value="https://pi.example.ts.net"></label></div>
+      <div class="prop"><div class="k"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>本人</div><div class="v" style="color:var(--sub)">you@（Tailscale）</div></div>
+    </div>
+    <p class="note">URL はこのブラウザにだけ保存します。Notion と 1Password のトークンは Pi の中で設定します。</p>
+    <div class="btnrow"><button class="btn primary press" id="saveSet"><span class="lbl">保存</span><span class="spin"><span></span></span>
+      <span class="ck"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button></div>
+
+    <h3 class="h" style="margin-top:44px">モック（確認用）</h3>
+    <div class="card props">
+      <div class="prop"><div class="k">状態</div><div class="v edit sel" id="scSel" tabindex="0"><span class="tag" id="scTag"></span><div class="menu" id="scMenu"></div></div></div>
+      <div class="prop"><div class="k">テーマ</div><div class="v edit sel" id="thSel" tabindex="0"><span class="tag" id="thTag"></span><div class="menu" id="thMenu"></div></div></div>
+    </div>
+    <p class="note">数字や日時は仮のもので、Pi にも Notion にもつながっていません。</p>
+  </section>
+</main>
+
+<!-- メニュー：アイコンだけ -->
+<nav class="dock" id="dock">
+  <span class="ind" id="ind"></span>
+  <button data-t="add" class="on" title="足す（⌘1）" aria-label="足す"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg><span class="pip" id="qPip"></span></button>
+  <button data-t="status" title="状態と履歴（⌘2）" aria-label="状態と履歴"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="pip" id="stPip"></span></button>
+  <button data-t="settings" title="設定（⌘3）" aria-label="設定"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="bookSheet">
+  <div class="grab"></div>
+  <label class="search"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="bq" placeholder="本を検索"></label>
+  <div class="lab">DB_Book</div>
+  <div id="blist"></div>
+  <div class="fold" id="newFold"><div class="nb">
+    <div class="card props">
+      <div class="prop"><div class="k">Title</div><label class="v edit"><input id="nbT" placeholder="空"></label></div>
+      <div class="prop"><div class="k">Author</div><label class="v edit"><input id="nbA" placeholder="空"></label></div>
+      <div class="prop"><div class="k">ISBN</div><label class="v edit"><input id="nbI" inputmode="numeric" placeholder="空"></label></div>
+    </div>
+    <button class="btn primary wide press" id="nbGo"><span class="lbl">この本を足す</span></button>
+  </div></div>
+  <button class="addrow" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新しい本</button>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const Q = new URLSearchParams(location.search);
+let scene = Q.get('scene') || 'ok';
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ICON = {
+  check: '<svg class="i ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  cloud: '<svg class="i ic" viewBox="0 0 24 24"><path d="M3 3l18 18M8 17H6.5A4.5 4.5 0 0 1 6 8.03M10 6.2A6 6 0 0 1 17.7 10 4 4 0 0 1 20 17"/></svg>',
+  alert: '<svg class="i ic" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.01"/></svg>',
+  up:    '<svg class="i ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  refresh: '<svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+  hourglass: '<svg class="i" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/></svg>',
+  download: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  swap: '<svg class="i" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
+  shield: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>',
+  moon:  '<svg class="i ic" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
+  pause: '<svg class="i ic" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',
+  book:  '<svg class="i" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h12"/></svg>',
+  hash:  '<svg class="i" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></svg>',
+  lines: '<svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+  tag:   '<svg class="i" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1"/></svg>',
+};
+
+/* ---------- データ（仮） ---------- */
+const books = [
+  { id: 1, t: '思考の整理学', a: '外山滋比古', n: 42 },
+  { id: 2, t: 'イシューからはじめよ', a: '安宅和人', n: 31 },
+  { id: 3, t: 'エッセンシャル思考', a: 'グレッグ・マキューン', n: 27 },
+  { id: 4, t: 'サピエンス全史 上', a: 'ユヴァル・ノア・ハラリ', n: 58 },
+  { id: 5, t: '読書について', a: 'ショーペンハウアー', n: 12 },
+];
+let book = books[0];
+const tagNames = ['考え方', '仕事', '引用したい', 'あとで読む'];
+let selTags = new Set();
+const recent = [
+  { text: '忘れることを恐れてはいけない。忘れることで、考えるための場所があく。', book: books[0], page: 128, time: '14:12', st: 'sent', tags: ['考え方'] },
+  { text: '解の質よりもイシューの質を上げる。', book: books[1], page: 27, time: '09:40', st: 'sent', tags: [] },
+];
+const S = {
+  ok:     { cls: 'ok',   label: '正常', sub: '自動で取り込んでいます', next: '今日 16:00', last: ['今日 15:00', '成功', 3, 1, 0], login: 'ログイン中', ver: ['v0.1.1', 'v0.1.1'] },
+  amazon: { cls: 'warn', label: '止まっています', sub: 'Amazon に入り直すまで取り込めません', next: '止まっています', last: ['今日 15:00', '失敗', 0, 0, 0], login: '切れています', ver: ['v0.1.1', 'v0.1.1'],
+            banner: ['warn', ICON.alert, 'Amazon のログインが切れています', '自動で入り直そうとしましたが、CAPTCHA が出て通れませんでした。「Amazon に入り直す」でも通らないときは、Pi で手動ログインが要ります。'] },
+  night:  { cls: 'idle', label: '深夜の停止中', sub: '2:00〜7:00 は自動では取り込みません', next: '今日 07:00', last: ['今日 01:00', '成功', 0, 0, 0], login: 'ログイン中', ver: ['v0.1.1', 'v0.1.1'], icon: ICON.moon },
+  manual: { cls: 'idle', label: '自動取り込みオフ', sub: '「今すぐ取り込む」で取り込めます', next: '—', last: ['昨日 21:40', '成功', 2, 0, 0], login: 'ログイン中', ver: ['v0.1.1', 'v0.1.1'], icon: ICON.pause, freq: 'off' },
+  update: { cls: 'ok',   label: '正常', sub: '自動で取り込んでいます', next: '今日 16:00', last: ['今日 15:00', '成功', 3, 1, 0], login: 'ログイン中', ver: ['v0.1.1', 'v0.2.0'],
+            latest: 'v0.2.0' },
+};
+const st = () => S[scene] || S.ok;
+const FREQ = { '1h': '1 時間ごと', '6h': '6 時間ごと', '1d': '1 日 1 回', off: '自動で取り込まない' };
+let freq = st().freq || '1h';
+
+/* ---------- 起動：ログイン（全画面）→ スケルトン → 中身 ---------- */
+const conn = $('conn'), steps = conn.querySelectorAll('.steps i');
+function setConn(s, title, sub) {
+  conn.dataset.s = s;
+  if (title) { const t = $('connTxt'); t.classList.add('swap'); setTimeout(() => { $('connTitle').textContent = title; t.classList.remove('swap'); }, 160); }
+  if (sub !== undefined) $('connSub').textContent = sub;
+}
+async function boot() {
+  document.body.classList.add('booting'); $('app').className = 'pre'; $('skeleton').className = ''; $('skeleton').style.display = '';
+  $('connMore').classList.remove('open'); steps.forEach(i => i.className = '');
+  if (scene === 'first' && !localStorage.getItem('mg.mockUrl')) { $('setup').classList.add('on'); setTimeout(() => $('piUrl').focus(), 300); return; }
+  conn.classList.remove('gone');
+  setConn('s1', 'Pi につないでいます', 'pi.example.ts.net'); steps[0].classList.add('go');
+  if (Q.get('hold') === 'skeleton') return;
+  await wait(1100);
+  if (scene === 'unreachable') { await wait(700); return fail(0, 'Pi につながりません', 'この端末が tailnet に入っているか確かめてください。Pi が止まっていることもあります。'); }
+  setConn('s2', '本人を確かめています', 'Tailscale のログイン名'); steps[1].classList.add('go');
+  if (Q.get('hold') === 's2') return;
+  await wait(1000);
+  if (scene === 'denied') { await wait(400); return fail(1, '本人を確かめられませんでした', 'you@ 以外の Tailscale アカウントでつながっています。'); }
+  setConn('done', 'つながりました', 'you@ として'); steps[2].classList.add('go');
+  await wait(850);
+  reveal();
+}
+function fail(i, title, detail) {
+  steps[i].className = 'ng'; setConn('fail', title, '');
+  $('connDetail').textContent = detail; setTimeout(() => $('connMore').classList.add('open'), 300);
+}
+$('retry').onclick = () => { scene = 'ok'; const bx = conn.querySelector('.conn-box'); bx.style.animation = 'none'; void bx.offsetWidth; bx.style.animation = ''; boot(); };
+async function reveal() {
+  conn.dataset.s = 'leave'; setTimeout(() => conn.classList.add('gone'), 550);
+  await wait(800);   // ログイン後はデータを読む間だけ全画面スケルトン
+  if (Q.get('hold') === 'skel') return;
+  $('skeleton').classList.add('out'); setTimeout(() => $('skeleton').style.display = 'none', 650);
+  document.body.classList.remove('booting');
+  $('app').className = 'reveal'; renderAll();
+  setTimeout(() => { if (Q.get('tab')) setTab(Q.get('tab')); else $('hl').focus({ preventScroll: true }); }, 450);
+  setTimeout(() => $('app').className = '', 1500);
+  if (Q.get('sheet') === 'book') setTimeout(openBooks, 800);
+  if (Q.get('y')) setTimeout(() => { scrollTo(0, Q.get('y') === 'hist' ? $('hHist').offsetTop + 40 : +Q.get('y')); onStick(); }, 1200);
+  if (Q.get('slash')) setTimeout(() => { hl.value = '/'; hl.dispatchEvent(new Event('input')); }, 900);
+}
+$('setupGo').onclick = () => {
+  const v = $('piUrl').value.trim();
+  if (!/^https:\/\/.+/.test(v)) return toast('https:// で始まる URL を入れてください', { icon: ICON.alert });
+  localStorage.setItem('mg.mockUrl', v); $('setup').classList.remove('on'); scene = 'ok'; setTimeout(boot, 300);
+};
+
+/* ---------- 描画 ---------- */
+function renderBook(anim) {
+  const go = () => $('bTitle').textContent = book.t;
+  if (!anim) return go();
+  const el = $('rel'); el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip'); setTimeout(go, 220);
+}
+function itemHTML(r) {
+  const s = r.st === 'sent' ? `<span class="st sent">${ICON.check}Notion</span>` : `<span class="st pending">${ICON.cloud}未送信</span>`;
+  const tags = (r.tags || []).map(t => `<span class="tag" style="height:22px;font-size:12px;padding:0 8px">${esc(t)}</span>`).join('');
+  return `<div class="handle"><span title="追加">+</span><span title="ドラッグして移動">⋮⋮</span></div><p>${esc(r.text)}</p><div class="m"><span>${esc(r.book.t)}</span>${r.page ? `<span>p.${r.page}</span>` : ''}<span>${r.time}</span>${tags}${s}</div>`;
+}
+function renderRecent() {
+  $('recent').innerHTML = '';
+  recent.forEach((r, i) => { const d = document.createElement('div'); d.className = 'quote'; d.dataset.s = ''; d.style.setProperty('--d', 5 + i); d.innerHTML = itemHTML(r); r.el = d; $('recent').append(d); });
+  $('todayN').textContent = recent.length + ' 件';
+}
+function renderTags() {
+  $('tags').innerHTML = tagNames.map(t => `<button class="tag opt ${selTags.has(t) ? 'on' : ''}" data-tag="${t}">${t}</button>`).join('');
+}
+function renderStatus() {
+  const s = st();
+  $('banners').innerHTML = s.banner ? `<div class="callout ${s.banner[0]}">${s.banner[1]}<div><b>${s.banner[2]}</b><p>${s.banner[3]}</p></div></div>` : '';
+  const ic = (s.icon || (s.cls === 'warn' ? ICON.alert : ICON.check)).replace('i ic', 'i');
+  $('hero').innerHTML = `<span class="stico ${s.cls}">${ic}</span><div><b>${s.label}</b><p>${freq === 'off' && scene !== 'manual' ? '自動では取り込みません' : s.sub}</p></div>`;
+  $('lastAt').innerHTML = `${s.last[0]}<span class="tag ${s.last[1] === '失敗' ? 'ng' : 'ok'}" style="margin-left:4px">${s.last[1]}</span>`;
+  countUp($('n-add'), s.last[2]); countUp($('n-upd'), s.last[3]); countUp($('n-arc'), s.last[4]);
+  $('rNext').innerHTML = freq === 'off' ? '—' : `${s.next}<span class="tag" style="margin-left:4px">${FREQ[freq]}</span>`;
+  $('rLogin').innerHTML = `<span style="color:${s.cls === 'warn' ? 'var(--warn)' : 'inherit'}">${s.login}</span>`;
+  const latest = s.latest || s.ver[0], newer = latest !== s.ver[0];
+  if (!$('chkBtn')?.classList.contains('running') && !$('updBtn')?.classList.contains('running')) {
+    const btn = newer
+      ? `<button class="pbtn" id="updBtn" title="${latest} にアップデート" aria-label="${latest} にアップデート"><span class="fill"></span>${ICON.up.replace('i ic', 'i')}<span class="lbl">${latest}</span></button>`
+      : `<button class="icbtn" id="chkBtn" title="新しいバージョンを確かめる" aria-label="新しいバージョンを確かめる">${ICON.refresh}</button>`;
+    $('rVer').innerHTML = `<span class="vrow"><span>${s.ver[0]}</span>${btn}</span>`;
+    if (newer) $('updBtn').onclick = manualUpdate; else $('chkBtn').onclick = checkUpdate;
+  }
+  if (newer && !$('updsec')) {
+    const d = document.createElement('div'); d.className = 'updsec'; d.id = 'updsec';
+    d.innerHTML = `<span class="udot"></span><span class="ut">新しいバージョン <span class="uv">${latest}</span> があります</span><span class="ugo" aria-hidden="true">↓</span>`;
+    d.onclick = () => { const row = $('rVer').closest('.prop'); row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); };
+    $('banners').after(d);
+  }
+  if (!newer && $('updsec') && !$('updsec').dataset.keep) $('updsec').remove();
+  $('stPip').classList.toggle('on', s.cls === 'warn' || !!s.banner || newer);
+  $('stPip').style.background = s.cls === 'warn' ? 'var(--warn)' : newer ? 'var(--upd)' : 'var(--info)';
+}
+function countUp(b, to) {
+  const from = +b.textContent || 0, t0 = performance.now(), tok = (b._tok = (b._tok || 0) + 1);
+  const step = () => { if (b._tok !== tok) return; const k = Math.max(0, Math.min(1, (performance.now() - t0) / 600)), e = 1 - Math.pow(1 - k, 3); b.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+  setTimeout(() => { if (b._tok === tok) { b._tok++; b.textContent = to; } }, 700);
+}
+let hist = [];
+function genHistory() {
+  const out = [], rnd = [3, 0, 5, 0, 0, 12, 1, 0, 2, 0, 4, 0, 0, 7, 1, 0, 0, 3, 0, 2];
+  let d = 0, h = scene === 'night' ? 1 : 15, i = 0;
+  while (out.length < 60) {
+    if (h === 4 && d === 0) out.push({ d, time: '04:31', kind: 'upd', from: 'v0.1.0', to: 'v0.1.1' });
+    if (h >= 2 && h < 7) { if (--h < 0) { h = 23; d++; } continue; }
+    const f = scene === 'amazon' && d === 0 && h >= 14;
+    out.push({ d, time: String(h).padStart(2, '0') + ':00', ok: !f, a: f ? 0 : rnd[i % 20], u: f ? 0 : (i % 4 === 0 ? 1 : 0), r: f ? 0 : (i % 9 === 3 ? 1 : 0), why: f ? 'ログイン切れ・CAPTCHA で入り直せず' : '' });
+    i++; if (--h < 0) { h = 23; d++; }
+  }
+  return out;
+}
+/* ふだんは最大 5 件。「さらに読み込む」で 5 件ずつ、見出しが吸い付いたら全件 */
+const PAGE = 5;
+let histShown = PAGE, histDrawn = 0;
+function renderHistory(animateFrom = 0) {
+  const days = ['今日', '昨日', '12/10', '12/9'], z = n => `<td class="n ${n ? '' : 'zero'}">${n}</td>`;
+  let html = '', last = -1, k = 0;
+  hist.slice(0, histShown).forEach((x, i) => {
+    const nw = i >= animateFrom, cls = nw ? 'new' : '', d = nw ? k++ : 0;
+    if (x.d !== last) { html += `<tr class="grp ${cls}" style="--d:${d}"><td colspan="5">${days[x.d] || ''}</td></tr>`; last = x.d; }
+    if (x.kind === 'upd') html += `<tr class="${cls}" style="--d:${nw ? k++ : 0}"><td class="t">${x.time}</td><td colspan="4" class="upd">アップデート ${x.from} → ${x.to}</td></tr>`;
+    else html += `<tr class="${x.fresh ? 'enter' : cls}" style="--d:${nw ? k++ : 0}"><td class="t">${x.time}</td><td><span class="res"><span class="dot ${x.ok ? '' : 'warn'}"></span>${x.ok ? '成功' : '失敗'}</span>${x.why ? `<span class="why">${x.why}</span>` : ''}</td>${z(x.a)}${z(x.u)}${z(x.r)}</tr>`;
+  });
+  $('hist').innerHTML = html; hist.forEach(x => delete x.fresh);
+  histDrawn = Math.min(histShown, hist.length);
+  $('moreBtn').classList.toggle('hide', histShown >= hist.length);
+  $('histN').textContent = histShown >= hist.length ? `全 ${hist.length} 件` : `${histDrawn} / ${hist.length} 件`;
+}
+function showMore(all) {
+  if (histShown >= hist.length) return;
+  const from = histDrawn; histShown = all ? hist.length : histShown + PAGE; renderHistory(from);
+}
+$('moreBtn').onclick = () => showMore(false);
+function menuHTML(map, curKey) {
+  return Object.entries(map).map(([k, v]) => `<button data-v="${k}" class="${k === curKey ? 'on' : ''}"><span class="tag">${v}</span><svg class="i ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`).join('');
+}
+function renderFreq() { $('freqTag').textContent = FREQ[freq]; $('freqMenu').innerHTML = menuHTML(FREQ, freq); }
+function renderAll() { renderBook(); renderRecent(); renderTags(); renderStatus(); hist = genHistory(); renderHistory(); renderFreq(); renderMock(); }
+
+/* ---------- ページの切り替え（⌘1〜3 でも） ---------- */
+const TABS = ['add', 'status', 'settings'];
+let cur = 'add';
+function setTab(t) {
+  if (!TABS.includes(t)) return;
+  const from = TABS.indexOf(cur), to = TABS.indexOf(t);
+  document.querySelectorAll('#dock [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  $('ind').style.transform = `translateX(${to * 46}px)`;
+  TABS.forEach(x => { const v = $('v-' + x); v.classList.toggle('on', x === t); v.classList.remove('in-r', 'in-l'); });
+  if (t !== cur) { const v = $('v-' + t); void v.offsetWidth; v.classList.add(to > from ? 'in-r' : 'in-l'); }
+  if (t === 'status') { renderStatus(); histShown = PAGE; renderHistory(); }
+  document.documentElement.classList.toggle('snap', t === 'status');
+  cur = t; scrollTo({ top: 0, behavior: 'smooth' });
+  if (t === 'add') setTimeout(() => $('hl').focus({ preventScroll: true }), 300);
+}
+document.querySelectorAll('#dock [data-t]').forEach(b => b.onclick = () => setTab(b.dataset.t));
+/* 見出しの吸い付き：トップにくっついた瞬間に小さく縮み、ばねのように止まる */
+const stickies = [$('hStatus'), $('hHist')];
+function onStick() {
+  if (cur !== 'status') return;
+  stickies.forEach(h => {
+    const stuck = scrollY > 2 && h.getBoundingClientRect().top <= 1;
+    if (stuck !== h.classList.contains('stuck')) {
+      h.classList.toggle('stuck', stuck);
+      if (stuck) { h.classList.remove('snap'); void h.offsetWidth; h.classList.add('snap'); if (h.id === 'hHist') showMore(true); }
+    }
+  });
+  $('hStatus').classList.toggle('covered', $('hHist').classList.contains('stuck'));
+}
+addEventListener('scroll', onStick, { passive: true });
+/* 磁石：どれだけ強くはじいても、「履歴」の見出しの線を越えた瞬間にそこで止める。
+   止めたあとは、その勢いが尽きるまで（スクロールが 160ms 途切れるまで）その位置に留める。
+   新しく指を置いたり、新しいホイール操作を始めたりしたら、すぐ放す */
+let lastY = scrollY, lockY = null, lockTimer = 0, lockMax = 0, lastWheel = 0;
+const magnetY = () => Math.round(document.querySelector('.histsec').getBoundingClientRect().top + scrollY);
+const release = () => { lockY = null; clearTimeout(lockTimer); };
+function magnet() {
+  if (cur !== 'status') { lastY = scrollY; return; }
+  const y = scrollY, m = magnetY();
+  if (lockY !== null) {
+    if (Date.now() > lockMax) release();
+    else {
+      if (Math.abs(y - lockY) > 1) scrollTo({ top: lockY, behavior: 'instant' });
+      clearTimeout(lockTimer); lockTimer = setTimeout(release, 160);
+      lastY = lockY; return;
+    }
+  }
+  if ((lastY < m - 1 && y > m + 1) || (lastY > m + 1 && y < m - 1)) {
+    lockY = m; lockMax = Date.now() + 5000;
+    scrollTo({ top: m, behavior: 'instant' });
+    clearTimeout(lockTimer); lockTimer = setTimeout(release, 160);
+    lastY = m; onStick(); return;
+  }
+  lastY = y;
+}
+addEventListener('scroll', magnet, { passive: true });
+addEventListener('touchstart', release, { passive: true });
+addEventListener('wheel', () => { const t = Date.now(); if (t - lastWheel > 250) release(); lastWheel = t; }, { passive: true });
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && /^[1-3]$/.test(e.key)) { e.preventDefault(); setTab(TABS[+e.key - 1]); } });
+
+/* ---------- 足す ---------- */
+const hl = $('hl');
+const SLASH = [
+  { k: 'book', name: '本を変える', sub: 'Book', icon: ICON.book, run: () => openBooks() },
+  { k: 'page', name: 'ページ番号', sub: 'Page', icon: ICON.hash, run: () => $('pg').focus() },
+  { k: 'note', name: 'メモ', sub: 'Note', icon: ICON.lines, run: () => $('note').focus() },
+  { k: 'tag',  name: 'タグ', sub: 'Tags', icon: ICON.tag, run: () => { const t = $('tags').querySelector('.tag'); t && t.focus(); } },
+];
+let slashIdx = 0, slashOn = false;
+function slashMatch() { const m = hl.value.match(/(?:^|\s)\/([^\s/]*)$/); return m ? m[1] : null; }
+function renderSlash(q) {
+  const list = SLASH.filter(x => (x.name + x.sub).toLowerCase().includes(q.toLowerCase()));
+  if (!list.length) return hideSlash();
+  slashIdx = Math.min(slashIdx, list.length - 1);
+  $('slash').innerHTML = `<div class="lab">プロパティ</div>` + list.map((x, i) => `<button data-k="${x.k}" class="${i === slashIdx ? 'cur' : ''}"><span class="ic">${x.icon}</span><span>${x.name}<small>${x.sub}</small></span></button>`).join('');
+  $('slash').classList.add('on'); slashOn = true;
+}
+function hideSlash() { $('slash').classList.remove('on'); slashOn = false; slashIdx = 0; }
+function runSlash(k) { hl.value = hl.value.replace(/\/[^\s/]*$/, ''); hl.dispatchEvent(new Event('input')); hideSlash(); SLASH.find(x => x.k === k).run(); }
+$('slash').onmousedown = e => { e.preventDefault(); const b = e.target.closest('[data-k]'); if (b) runSlash(b.dataset.k); };
+hl.addEventListener('input', () => {
+  $('cnt').textContent = hl.value.length + ' 文字'; $('save').disabled = !hl.value.replace(/\/[^\s/]*$/, '').trim(); autosize();
+  const q = slashMatch(); q === null ? hideSlash() : renderSlash(q);
+});
+hl.addEventListener('keydown', e => {
+  if (!slashOn) return;
+  const btns = [...$('slash').querySelectorAll('[data-k]')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); slashIdx = (slashIdx + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length; renderSlash(slashMatch() || ''); }
+  else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); runSlash(btns[slashIdx].dataset.k); }
+  else if (e.key === 'Escape') hideSlash();
+});
+hl.addEventListener('blur', () => setTimeout(hideSlash, 150));
+function autosize() { hl.style.height = 'auto'; hl.style.height = Math.max(150, hl.scrollHeight) + 'px'; }
+$('tags').onclick = e => { const b = e.target.closest('[data-tag]'); if (!b) return; const t = b.dataset.tag; selTags.has(t) ? selTags.delete(t) : selTags.add(t); b.classList.toggle('on'); };
+let queuedOnce = false, saving = false;
+async function save() {
+  const text = hl.value.trim(); if (!text || saving) return;
+  saving = true; hideSlash();
+  const btn = $('save'); btn.classList.add('busy');
+  const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  await wait(650);
+  const r = { text, book, page: +$('pg').value || null, time: new Date().toTimeString().slice(0, 5), st: 'sent', tags: [...selTags] };
+  const offline = scene === 'queue' && !queuedOnce;
+  if (offline) { r.st = 'pending'; queuedOnce = true; }
+  btn.classList.remove('busy'); btn.classList.add('done');
+  recent.unshift(r);
+  const d = document.createElement('div'); d.className = 'quote enter'; d.innerHTML = itemHTML(r); r.el = d; $('recent').prepend(d);
+  $('todayN').textContent = recent.length + ' 件';
+  hl.value = ''; $('pg').value = ''; $('note').value = ''; $('cnt').textContent = '0 文字'; autosize();
+  book.n++;
+  if (offline) {
+    toast('つながらないので、この端末に残しました', { icon: ICON.cloud });
+    $('qPip').classList.add('on'); $('qPip').style.background = 'var(--idle)';
+    setTimeout(() => { r.st = 'sent'; r.el.innerHTML = itemHTML(r); r.el.querySelector('.st').classList.add('flip'); $('qPip').classList.remove('on'); toast('未送信の 1 件を送りました'); }, 4200);
+  } else {
+    toast('DB_Highlight に足しました', { undo: () => { const i = recent.indexOf(r); if (i > -1) recent.splice(i, 1); r.el.classList.add('leave'); setTimeout(() => r.el.remove(), 350); $('todayN').textContent = recent.length + ' 件'; hl.value = r.text; hl.dispatchEvent(new Event('input')); hl.focus(); } });
+  }
+  setTimeout(() => { btn.classList.remove('done'); btn.disabled = !hl.value.trim(); saving = false; hl.focus({ preventScroll: true }); }, 900);
+}
+$('save').onclick = save;
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && cur === 'add') { e.preventDefault(); save(); } });
+
+/* ---------- 本を選ぶ ---------- */
+function openSheet(id) { $('scrim').classList.add('on'); $(id).classList.add('on'); }
+function closeSheets() { $('scrim').classList.remove('on'); document.querySelectorAll('.sheet').forEach(s => s.classList.remove('on')); $('newFold').classList.remove('open'); }
+$('scrim').onclick = closeSheets;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheets(); document.querySelectorAll('.menu').forEach(m => m.classList.remove('on')); } });
+function renderBooks(q = '') {
+  const list = books.filter(b => (b.t + b.a).toLowerCase().includes(q.toLowerCase()));
+  $('blist').innerHTML = list.map((b, i) => `<button class="brow ${b === book ? 'sel' : ''}" data-id="${b.id}" style="--d:${i}"><span class="cv"></span><div class="meta"><div class="bt">${esc(b.t)}</div><div class="ba">${esc(b.a)}</div></div><span class="n">${b.n}</span></button>`).join('')
+    || `<p class="note" style="text-align:center;padding:12px 0">見つかりません</p>`;
+}
+function openBooks() { $('bq').value = ''; renderBooks(); openSheet('bookSheet'); if (matchMedia('(min-width: 760px)').matches) setTimeout(() => $('bq').focus(), 200); }
+$('bookBtn').onclick = openBooks;
+$('bq').oninput = e => renderBooks(e.target.value);
+$('blist').onclick = e => { const b = e.target.closest('.brow'); if (!b) return; book = books.find(x => x.id === +b.dataset.id); closeSheets(); renderBook(true); setTimeout(() => hl.focus({ preventScroll: true }), 400); };
+$('newBtn').onclick = () => { $('newFold').classList.add('open'); $('nbT').value = $('bq').value; setTimeout(() => $('nbT').focus(), 300); };
+$('nbGo').onclick = () => {
+  const t = $('nbT').value.trim(); if (!t) return toast('Title を入れてください', { icon: ICON.alert });
+  const b = { id: Date.now(), t, a: $('nbA').value.trim() || '—', n: 0 };
+  books.unshift(b); book = b; ['nbT', 'nbA', 'nbI'].forEach(i => $(i).value = '');
+  closeSheets(); renderBook(true); toast('DB_Book に足しました'); setTimeout(() => hl.focus({ preventScroll: true }), 400);
+};
+
+/* ---------- 状態の操作 ---------- */
+$('runNow').onclick = async () => {
+  const b = $('runNow'); if (b.classList.contains('running')) return;
+  b.classList.add('running'); $('runLbl').textContent = '取り込み中';
+  await wait(2500);
+  b.classList.remove('running'); $('runLbl').textContent = '今すぐ取り込む';
+  if (scene === 'amazon') return toast('Amazon のログインが切れているので取り込めませんでした', { icon: ICON.alert });
+  st().last = ['たった今', '成功', 2, 0, 0];
+  renderStatus(); const n = $('n-add'); n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump');
+  hist.unshift({ d: 0, time: new Date().toTimeString().slice(0, 5), ok: true, a: 2, u: 0, r: 0, fresh: true }); if (histShown < hist.length) histShown++; renderHistory(histShown);
+  toast('2 件追加しました');
+};
+$('relogin').onclick = async () => {
+  const b = $('relogin'); if (b.classList.contains('running')) return;
+  b.classList.add('running'); $('reLbl').textContent = '入り直しています';
+  await wait(2500);
+  b.classList.remove('running'); $('reLbl').textContent = 'Amazon に入り直す';
+  if (scene === 'amazon') { scene = 'ok'; S.ok.last = ['今日 15:00', '失敗', 0, 0, 0]; }
+  renderStatus(); toast('Amazon に入り直しました');
+};
+
+/* 手動アップデート：途中（待つ・ダウンロード・入れ替え・確かめる）はアイコンだけで見せ、
+   最後だけ「完了しました」を右へ伸ばしながら、チェックの円を一周描く。動かなければ前の版に戻す（モックでは省略） */
+const CKC = '<svg class="ckc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.6"/></svg>';
+async function checkUpdate() {
+  const b = $('chkBtn'), s = st(); if (b.classList.contains('running')) return;
+  b.classList.add('running'); await wait(1100); b.classList.remove('running');
+  const latest = s.latest || s.ver[0];
+  if (latest !== s.ver[0]) {
+    const sec = $('updsec'); sec?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'cubic-bezier(.34,1.4,.64,1)' });
+    return toast(`${latest} があります`, { icon: ICON.up });
+  }
+  b.classList.add('done'); b.innerHTML = CKC;
+  setTimeout(() => { b.classList.remove('done'); b.innerHTML = ICON.refresh; }, 1800);
+}
+async function manualUpdate() {
+  const b = $('updBtn'), s = st(); if (b.classList.contains('running')) return;
+  b.classList.add('running');
+  b.style.width = b.offsetWidth + 'px';
+  const fill = b.querySelector('.fill'), latest = s.latest;
+  const steps = [['hourglass', '取り込みの終わりを待っています', 'bob'], ['download', 'ダウンロード中', 'bob'], ['swap', '入れ替え中', ''], ['shield', '動くか確かめています', '']];
+  if (!$('runNow').classList.contains('running')) steps.shift();
+  b.querySelectorAll(':scope > svg, .lbl').forEach(e => e.remove());
+  requestAnimationFrame(() => { b.style.width = '30px'; b.style.padding = '0'; });
+  for (let i = 0; i < steps.length; i++) {
+    const [ic, label, cls] = steps[i];
+    b.setAttribute('aria-label', label); b.title = label;
+    b.querySelector('.stepic')?.remove();
+    b.insertAdjacentHTML('beforeend', `<span class="stepic ${cls}">${ICON[ic]}</span>`);
+    fill.style.width = Math.round((i + 1) / (steps.length + 1) * 100) + '%';
+    if (ic === 'hourglass') { await wait(400); while ($('runNow').classList.contains('running')) await wait(200); }
+    else await wait(1100);
+  }
+  // 完了：右へ伸び、帯が満ち、チェックの円が一周する
+  b.querySelector('.stepic')?.remove();
+  b.classList.add('done'); b.setAttribute('aria-label', '完了しました'); b.title = '';
+  b.insertAdjacentHTML('beforeend', `${CKC}<span class="donelbl">完了しました</span>`);
+  b.style.padding = '0 10px'; b.style.width = '112px';
+  const from = s.ver[0]; s.ver = [latest, latest];
+  hist.unshift({ d: 0, time: new Date().toTimeString().slice(0, 5), kind: 'upd', from, to: latest + '（手動）', fresh: true }); if (histShown < hist.length) histShown++; renderHistory(histShown);
+  await wait(1600);
+  // 終わり：ボタンを消してから「確かめる」に替え、お知らせはそのあとでたたむ
+  b.classList.add('out'); if ($('updsec')) $('updsec').dataset.keep = 1; await wait(220);
+  b.classList.remove('running'); renderStatus();
+  const nb = $('chkBtn'); nb?.animate([{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.34,1.4,.64,1)' });
+  const sec = $('updsec');
+  if (sec) { sec.classList.add('gone'); await wait(520); sec.remove(); }
+  toast(`Pi を ${latest} にしました`);
+}
+
+/* ---------- セレクト（頻度・モック） ---------- */
+function bindSel(selId, menuId, onPick) {
+  $(selId).onclick = e => {
+    const b = e.target.closest('[data-v]');
+    if (b) { e.stopPropagation(); $(menuId).classList.remove('on'); onPick(b.dataset.v); return; }
+    document.querySelectorAll('.menu').forEach(m => m !== $(menuId) && m.classList.remove('on'));
+    $(menuId).classList.toggle('on');
+  };
+}
+document.addEventListener('click', e => { if (!e.target.closest('.sel')) document.querySelectorAll('.menu').forEach(m => m.classList.remove('on')); });
+bindSel('freqSel', 'freqMenu', v => { freq = v; renderFreq(); $('freqTag').animate([{ transform: 'scale(.85)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.34,1.4,.64,1)' }); });
+$('saveSet').onclick = async () => {
+  const b = $('saveSet'); b.classList.add('busy'); await wait(600); b.classList.remove('busy'); b.classList.add('done');
+  toast('保存しました'); renderStatus(); await wait(1000); b.classList.remove('done');
+};
+
+/* ---------- トースト ---------- */
+function toast(msg, o = {}) {
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = (o.icon || ICON.check.replace('i ic', 'i ic okc')) + `<span>${esc(msg)}</span>` + (o.undo ? '<button>元に戻す</button>' : '');
+  if (o.undo) el.querySelector('button').onclick = () => { o.undo(); el.classList.add('out'); setTimeout(() => el.remove(), 320); };
+  $('toasts').append(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, o.undo ? 4500 : 2600);
+}
+
+/* ---------- モックの切り替え（設定ページの一番下） ---------- */
+const SCENES = { ok: '正常', first: '初めて開いた', unreachable: 'Pi につながらない', denied: '本人確認に失敗', amazon: 'Amazon のログイン切れ', night: '深夜の停止中', manual: '自動で取り込まない', queue: '保存のときにつながらない', update: '新しいバージョンがある' };
+const TH = { auto: '端末に合わせる', light: 'ライト', dark: 'ダーク' };
+function renderMock() {
+  const sc = Q.get('scene') || 'ok', th = Q.get('theme') || 'auto';
+  $('scTag').textContent = SCENES[sc]; $('scMenu').innerHTML = menuHTML(SCENES, sc);
+  $('thTag').textContent = TH[th]; $('thMenu').innerHTML = menuHTML(TH, th);
+}
+function relaunch(sc, th) {
+  const p = new URLSearchParams(); if (sc !== 'ok') p.set('scene', sc); if (th !== 'auto') p.set('theme', th);
+  if (sc === 'first') localStorage.removeItem('mg.mockUrl'); location.search = p.toString();
+}
+bindSel('scSel', 'scMenu', v => relaunch(v, Q.get('theme') || 'auto'));
+bindSel('thSel', 'thMenu', v => relaunch(Q.get('scene') || 'ok', v));
+
+if (scene === 'first') localStorage.removeItem('mg.mockUrl');
+boot();
+</script>
+</body>
+</html>
