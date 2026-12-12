@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from './config.js';
+import { ImportFailure } from './importer.js';
 import { type RunningService, startService } from './service.js';
 
 const ME = { 'Tailscale-User-Login': 'me@github' };
@@ -20,6 +21,8 @@ async function start(extra: Parameters<typeof startService>[0] extends infer O ?
     stateDir: dir,
     port: 0,
     log: () => {},
+    // Never open a real browser from a test.
+    reader: { read: async () => { throw new ImportFailure('Reading Kindle is not set up yet.'); } },
     ...extra,
   });
   return { dir, base: `http://127.0.0.1:${running.port}` };
@@ -60,7 +63,7 @@ describe('service', () => {
     const first = await start();
     await fetch(`${first.base}/v1/settings`, { method: 'PATCH', headers: { ...ME, 'Content-Type': 'application/json' }, body: '{"importFrequency":"daily"}' });
     await running!.stop();
-    running = await startService({ config: { ...DEFAULT_CONFIG, allowedLogins: ['me@github'] }, notionToken: 'x', stateDir: first.dir, port: 0, log: () => {} });
+    running = await startService({ config: { ...DEFAULT_CONFIG, allowedLogins: ['me@github'] }, notionToken: 'x', stateDir: first.dir, port: 0, log: () => {}, reader: { read: async () => { throw new ImportFailure('x'); } } });
     const s = await (await fetch(`http://127.0.0.1:${running.port}/v1/settings`, { headers: ME })).json();
     expect(s.importFrequency).toBe('daily');
   });

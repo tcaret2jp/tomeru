@@ -31,6 +31,18 @@ The service checks the session 20 seconds after it starts and every 6 hours (eve
 
 Anyone who can read that folder can act as you on Amazon, so treat it like a password file: do not back it up to cloud storage, and delete the folder to sign out.
 
+## What an import reads
+
+An import opens `read.amazon.co.jp/notebook` headless with the saved session, lists your books, and reads each book's highlights page by page, with a pause between books. Highlights keep Amazon's own ID, so a re-import updates rows instead of duplicating them.
+
+Safety rules the reader follows:
+
+- A book counts as "read to the end" (so missing highlights may be marked Archived? in Notion) only when it paged out cleanly, had at least one highlight, and Amazon did not say some were left out for export limits. An empty result is never treated as "everything was deleted".
+- If a highlight cannot be given an ID, or the page looks different from what Tomeru expects, the import stops and writes nothing.
+- A signed-out session stops the import with "Signed out of Amazon" and the web app shows "切れています".
+
+A check and an import never open Chromium at the same time; they take turns.
+
 ## Look at it
 
 ```bash

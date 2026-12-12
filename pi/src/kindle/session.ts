@@ -33,6 +33,8 @@ export interface BrowserSession {
   goto(url: string): Promise<{ url: string; status: number }>;
   /** Resolves true once the page is at a URL `match` accepts, false when time runs out or the window closes. */
   waitForUrl(match: (url: string) => boolean, timeoutMs: number): Promise<boolean>;
+  /** Runs `fn` inside the current page (it is sent as source text, so it must stand alone). */
+  evaluate<R, A = undefined>(fn: (arg: A) => R | Promise<R>, arg?: A): Promise<R>;
   close(): Promise<void>;
 }
 
@@ -78,6 +80,9 @@ export function playwrightLauncher(profileDir: string, executablePath: string): 
         }
         return false;
       },
+      async evaluate(fn, arg) {
+        return page.evaluate(fn as (a: unknown) => unknown, arg) as never;
+      },
       async close() {
         await context.close().catch(() => undefined);
       },
@@ -97,9 +102,10 @@ export function profileDirIn(stateDir: string): string {
 export class AmazonSession {
   private current: AmazonState = 'unknown';
   private checking: Promise<AmazonState> | undefined;
-  private active: BrowserSession | undefined;
   private lastCheckAt = 0;
   private closed = false;
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly open = new Set<BrowserSession>();
 
   constructor(
     private readonly launch: LaunchBrowser,
@@ -131,29 +137,54 @@ export class AmazonSession {
     if (age >= everyMs || (this.current === 'needs_login' && age >= retryMs)) await this.check();
   }
 
+  /**
+   * Runs `fn` with the browser launcher while nothing else uses the profile:
+   * Chromium allows one process per profile, so checks and imports take turns.
+   */
+  exclusive<T>(fn: (launch: LaunchBrowser) => Promise<T>): Promise<T> {
+    // Every browser opened here is remembered, so shutdown can close it wherever the job is stuck.
+    const launch: LaunchBrowser = async (o) => {
+      if (this.closed) throw new Error('shutting down');
+      const b = await this.launch(o);
+      if (this.closed) {
+        await b.close();
+        throw new Error('shutting down');
+      }
+      this.open.add(b);
+      return { ...b, close: async () => { this.open.delete(b); await b.close(); } };
+    };
+    const next = this.queue.then(() => {
+      if (this.closed) throw new Error('shutting down');
+      return fn(launch);
+    });
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
   /** Stops checking and closes a browser that is still open. */
   async close(): Promise<void> {
     this.closed = true;
-    await this.active?.close();
+    await Promise.all([...this.open].map((b) => b.close().catch(() => undefined)));
     await this.checking?.catch(() => undefined);
   }
 
   private async run(): Promise<AmazonState> {
     if (this.closed) return this.current;
-    this.lastCheckAt = this.now();
-    try {
-      this.active = await this.launch({ headless: true });
-      const { url, status } = await this.active.goto(NOTEBOOK_URL);
-      if (isSignInUrl(url)) this.current = 'needs_login';
-      else if (isNotebookUrl(url) && status >= 200 && status < 400) this.current = 'signed_in';
-      else this.log?.('amazon session check: unexpected page');
-    } catch (err) {
-      this.log?.('amazon session check failed', err);
-    } finally {
-      const b = this.active;
-      this.active = undefined;
-      await b?.close();
-    }
+    await this.exclusive(async (launch) => {
+      this.lastCheckAt = this.now();
+      let browser: BrowserSession | undefined;
+      try {
+        browser = await launch({ headless: true });
+        const { url, status } = await browser.goto(NOTEBOOK_URL);
+        if (isSignInUrl(url)) this.current = 'needs_login';
+        else if (isNotebookUrl(url) && status >= 200 && status < 400) this.current = 'signed_in';
+        else this.log?.('amazon session check: unexpected page');
+      } catch (err) {
+        this.log?.('amazon session check failed', err);
+      } finally {
+        await browser?.close();
+      }
+    }).catch(() => undefined); // refused because the service is stopping
     return this.current;
   }
 }

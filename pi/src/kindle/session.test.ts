@@ -9,6 +9,7 @@ function fake(opts: { landing?: string; after?: string; fail?: boolean; status?:
     return {
       goto: async () => ({ url: opts.landing ?? 'https://read.amazon.co.jp/notebook', status: opts.status ?? 200 }),
       waitForUrl: async (match) => match(opts.after ?? ''),
+      evaluate: async () => undefined as never,
       close: async () => void calls.closed++,
     };
   };
@@ -58,6 +59,7 @@ describe('AmazonSession', () => {
     await s.close();
     await s.check();
     expect(f.calls.launched).toHaveLength(2);
+    await expect(s.exclusive(async () => 1)).rejects.toThrow('shutting down');
   });
 
   it('keeps the old state when the check itself fails', async () => {

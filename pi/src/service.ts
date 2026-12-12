@@ -4,7 +4,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './api/app.js';
 import type { Config } from './config.js';
 import { HistoryStore } from './history.js';
-import { type KindleReader, Importer, ImportFailure } from './importer.js';
+import { type KindleReader, Importer } from './importer.js';
 import { NotionClient } from './notion/client.js';
 import { createNotionWriter } from './notion-writer.js';
 import { Scheduler } from './scheduler.js';
@@ -13,13 +13,14 @@ import { VERSION } from './version.js';
 import { Updater, canUpdate } from './update/updater.js';
 import { execFile } from 'node:child_process';
 import { AmazonSession, playwrightLauncher, profileDirIn } from './kindle/session.js';
+import { createNotebookReader } from './kindle/reader.js';
 
 export interface ServiceOptions {
   config: Config;
   notionToken: string;
   /** Where settings.json and history.json live. */
   stateDir: string;
-  /** Reads Kindle. Until the browser reader exists, imports fail with a clear reason. */
+  /** Reads Kindle. Defaults to the notebook page read with the saved Amazon session; tests pass a fake. */
   reader?: KindleReader;
   /** ~/.local/share/tomeru (holds `current` and `releases/`). Self-update is off when it is not set. */
   appRoot?: string;
@@ -34,12 +35,6 @@ export interface RunningService {
   /** Stop taking requests and timers, stop the running import, and wait for it to end. */
   stop(): Promise<void>;
 }
-
-const notReady: KindleReader = {
-  async read() {
-    throw new ImportFailure('Reading Kindle is not set up yet.');
-  },
-};
 
 /** How long to wait for a running import to wind down on shutdown. */
 const STOP_WAIT_MS = 10_000;
@@ -57,7 +52,7 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
   const amazon = new AmazonSession(playwrightLauncher(profileDirIn(opts.stateDir), opts.config.chromiumPath), (m, e) => log(m, e));
   const client = new NotionClient({ token: opts.notionToken });
   const importer = new Importer({
-    reader: opts.reader ?? notReady,
+    reader: opts.reader ?? createNotebookReader({ session: amazon }),
     writer: createNotionWriter(client, () => settings.get().notion),
     history,
     log: (m, e) => log(m, e),
