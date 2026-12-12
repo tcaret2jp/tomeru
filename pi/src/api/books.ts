@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { ApiError, BookSummary, BooksResponse, NewBookRequest, NewHighlightRequest, NewHighlightResponse } from '@marginalia/shared';
+import type { ApiError, BookSummary, BooksResponse, NewBookRequest, NewHighlightRequest, NewHighlightResponse } from '@tomeru/shared';
 import { NotionError, type NotionClient } from '../notion/client.js';
 import { type Page, readText, richText } from '../notion/props.js';
 import type { SyncTargets } from '../notion/sync.js';

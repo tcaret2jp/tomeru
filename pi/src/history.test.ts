@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 const imp = (extra = {}) => ({ kind: 'import' as const, trigger: 'auto' as const, ok: true, added: 1, updated: 0, archived: 0, ...extra });
 
 async function store(now = () => Date.parse('2026-12-12T10:00:00Z')) {
-  const dir = await mkdtemp(join(tmpdir(), 'marginalia-history-'));
+  const dir = await mkdtemp(join(tmpdir(), 'tomeru-history-'));
   const path = join(dir, 'h', 'history.json');
   const s = new HistoryStore(path, now);
   await s.load();

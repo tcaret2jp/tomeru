@@ -1,4 +1,4 @@
-# Marginalia
+# Tomeru
 
 Self-hosted Kindle highlights → Notion, running on a Raspberry Pi.
 

@@ -26,8 +26,8 @@ const sha = createHash('sha256').update(archive).digest('hex');
 const release = (over: Record<string, unknown> = {}) => ({
   tag_name: TAG, draft: false, prerelease: false,
   assets: [
-    { name: `marginalia-${TAG}.tar.gz`, browser_download_url: `${BASE}/marginalia-${TAG}.tar.gz` },
-    { name: `marginalia-${TAG}.tar.gz.sha256`, browser_download_url: `${BASE}/marginalia-${TAG}.tar.gz.sha256` },
+    { name: `tomeru-${TAG}.tar.gz`, browser_download_url: `${BASE}/tomeru-${TAG}.tar.gz` },
+    { name: `tomeru-${TAG}.tar.gz.sha256`, browser_download_url: `${BASE}/tomeru-${TAG}.tar.gz.sha256` },
   ],
   ...over,
 });
@@ -36,7 +36,7 @@ let root: string, history: HistoryStore, restarts: number, timers: (() => void)[
 async function make(extra: Partial<UpdaterDeps> = {}, files: Record<string, unknown> = {}) {
   const fetchFn = (async (url: string) => {
     if (url.includes('api.github.com')) return new Response(JSON.stringify(release((files.release as object) ?? {})));
-    if (url.endsWith('.sha256')) return new Response(`${files.sha ?? sha}  marginalia.tar.gz\n`);
+    if (url.endsWith('.sha256')) return new Response(`${files.sha ?? sha}  tomeru.tar.gz\n`);
     return new Response(archive);
   }) as unknown as typeof fetch;
   return new Updater({
@@ -47,7 +47,7 @@ async function make(extra: Partial<UpdaterDeps> = {}, files: Record<string, unkn
   });
 }
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'marginalia-upd-'));
+  root = await mkdtemp(join(tmpdir(), 'tomeru-upd-'));
   await mkdir(join(root, 'old'), { recursive: true });
   await symlink(join(root, 'old'), join(root, 'current'));
   history = new HistoryStore(join(root, 'h.json')); await history.load();
@@ -68,7 +68,7 @@ describe('check', () => {
     expect(await (await make({}, { release: { tag_name: 'v0.2.0-rc1' } })).check()).toBeNull();
   });
   it('ignores a release whose assets point somewhere else', async () => {
-    const assets = [{ name: `marginalia-${TAG}.tar.gz`, browser_download_url: 'https://evil.example/a.tar.gz' }, { name: `marginalia-${TAG}.tar.gz.sha256`, browser_download_url: `${BASE}/marginalia-${TAG}.tar.gz.sha256` }];
+    const assets = [{ name: `tomeru-${TAG}.tar.gz`, browser_download_url: 'https://evil.example/a.tar.gz' }, { name: `tomeru-${TAG}.tar.gz.sha256`, browser_download_url: `${BASE}/tomeru-${TAG}.tar.gz.sha256` }];
     expect(await (await make({}, { release: { assets } })).check()).toBeNull();
   });
 });
@@ -117,9 +117,9 @@ describe('after the update', () => {
     const n = await updated();
     const { execFileSync } = await import('node:child_process');
     const guard = join(process.cwd(), 'deploy', 'guard.mjs');
-    for (let i = 0; i < MAX_STARTS; i++) execFileSync('node', [guard], { env: { ...process.env, MARGINALIA_APP_ROOT: root } });
+    for (let i = 0; i < MAX_STARTS; i++) execFileSync('node', [guard], { env: { ...process.env, TOMERU_APP_ROOT: root } });
     expect(await readlink(join(root, 'current'))).toBe(join(root, 'releases', TAG)); // still within the allowed starts
-    execFileSync('node', [guard], { env: { ...process.env, MARGINALIA_APP_ROOT: root } });
+    execFileSync('node', [guard], { env: { ...process.env, TOMERU_APP_ROOT: root } });
     expect(await readlink(join(root, 'current'))).toBe(join(root, 'old'));
     const old = await make({ version: '0.1.0' });
     expect(await old.onStartup()).toBe(false);

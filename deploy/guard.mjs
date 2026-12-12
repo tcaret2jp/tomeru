@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 
 const MAX_STARTS = 3;
-const root = process.env.MARGINALIA_APP_ROOT || join(homedir(), '.local', 'share', 'marginalia');
+const root = process.env.TOMERU_APP_ROOT || join(homedir(), '.local', 'share', 'tomeru');
 const markerPath = join(root, 'update-pending.json');
 const writeAtomic = (path, text) => { writeFileSync(`${path}.tmp`, text, { mode: 0o600 }); renameSync(`${path}.tmp`, path); };
 
@@ -22,7 +22,7 @@ if (existsSync(markerPath)) {
       renameSync(`${link}.new`, link);
       writeAtomic(join(root, 'update-rolledback.json'), JSON.stringify({ from: p.from, to: p.to, trigger: p.trigger }));
       rmSync(markerPath, { force: true });
-      console.error(`marginalia: ${p.to} did not stay up, went back to ${p.from}`);
+      console.error(`tomeru: ${p.to} did not stay up, went back to ${p.from}`);
     } else {
       writeAtomic(markerPath, JSON.stringify(p));
     }

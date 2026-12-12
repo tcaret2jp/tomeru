@@ -1,4 +1,4 @@
-import type { BookSummary } from '@marginalia/shared';
+import type { BookSummary } from '@tomeru/shared';
 import { useEffect, useState } from 'preact/hooks';
 import { ApiFailure } from '../lib/api.js';
 import { useApp } from '../lib/ctx.js';

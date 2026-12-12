@@ -1,5 +1,5 @@
 // Usage: node dist/setup-notion.js <books-data-source-id> <highlights-data-source-id>
-// Brings the two Notion databases to the shape Marginalia needs, then saves their IDs
+// Brings the two Notion databases to the shape Tomeru needs, then saves their IDs
 // in settings. Safe to run again.
 import { readSecret } from './config.js';
 import { NotionClient } from './notion/client.js';

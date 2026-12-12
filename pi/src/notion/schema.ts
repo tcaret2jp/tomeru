@@ -53,7 +53,7 @@ const HIGHLIGHT_TYPES: Record<string, string> = {
   Tags: 'multi_select',
 };
 
-/** Every conflict between what exists and what Marginalia needs, found before any write. */
+/** Every conflict between what exists and what Tomeru needs, found before any write. */
 function conflicts(books: DataSource, highlights: DataSource): string[] {
   const out: string[] = [];
   const check = (label: string, ds: DataSource, want: Record<string, string>, title: string, extra: Record<string, string>) => {

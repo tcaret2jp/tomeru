@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds marginalia-<tag>.tar.gz and its .sha256 in ./release-out. Usage: scripts/package-release.sh vX.Y.Z
+# Builds tomeru-<tag>.tar.gz and its .sha256 in ./release-out. Usage: scripts/package-release.sh vX.Y.Z
 set -euo pipefail
 tag="${1:?usage: package-release.sh vX.Y.Z}"
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must look like v1.2.3" >&2; exit 1; }
@@ -20,7 +20,7 @@ const fs=require('fs');const f=process.argv[1]+'/package.json';const p=JSON.pars
 p.workspaces=['shared','pi'];delete p.devDependencies;fs.writeFileSync(f,JSON.stringify(p,null,2));" "$stage"
 (cd "$stage" && npm install --omit=dev --ignore-scripts --no-audit --no-fund --package-lock-only=false >/dev/null)
 find "$stage/pi" "$stage/shared" -name '*.map' -delete
-tar -czf "$out/marginalia-$tag.tar.gz" -C "$stage" .
-(cd "$out" && sha256sum "marginalia-$tag.tar.gz" > "marginalia-$tag.tar.gz.sha256")
+tar -czf "$out/tomeru-$tag.tar.gz" -C "$stage" .
+(cd "$out" && sha256sum "tomeru-$tag.tar.gz" > "tomeru-$tag.tar.gz.sha256")
 rm -rf "$stage"
 ls -l "$out"

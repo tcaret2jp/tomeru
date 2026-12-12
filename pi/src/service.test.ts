@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 async function start(extra: Parameters<typeof startService>[0] extends infer O ? Partial<O> : never = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'marginalia-svc-'));
+  const dir = await mkdtemp(join(tmpdir(), 'tomeru-svc-'));
   running = await startService({
     config: { ...DEFAULT_CONFIG, allowedLogins: ['me@github'] },
     notionToken: 'secret_test',

@@ -1,4 +1,4 @@
-import type { ImportFrequency, Settings as S } from '@marginalia/shared';
+import type { ImportFrequency, Settings as S } from '@tomeru/shared';
 import { useEffect, useState } from 'preact/hooks';
 import { ApiFailure } from '../lib/api.js';
 import { useApp } from '../lib/ctx.js';

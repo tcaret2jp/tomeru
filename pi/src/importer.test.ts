@@ -8,7 +8,7 @@ import { ImportBusyError, ImportFailure, Importer, type KindleReader, type Kindl
 const empty: KindleSnapshot = { books: [], highlights: [], fullyRead: new Map() };
 
 async function setup(reader: Partial<KindleReader> = {}, writer: Partial<NotionWriter> = {}, timeoutMs?: number) {
-  const history = new HistoryStore(join(await mkdtemp(join(tmpdir(), 'marginalia-imp-')), 'history.json'));
+  const history = new HistoryStore(join(await mkdtemp(join(tmpdir(), 'tomeru-imp-')), 'history.json'));
   await history.load();
   const logged: unknown[] = [];
   const importer = new Importer({

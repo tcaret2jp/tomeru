@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { ImportFrequency, Settings } from '@marginalia/shared';
+import type { ImportFrequency, Settings } from '@tomeru/shared';
 import { stateDir } from './paths.js';
 import { readJsonIfExists, writeJsonAtomic } from './fsutil.js';
 

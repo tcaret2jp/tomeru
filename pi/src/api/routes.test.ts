@@ -13,7 +13,7 @@ const ID = '11111111-2222-4333-8444-555555555555';
 const empty: KindleSnapshot = { books: [], highlights: [], fullyRead: new Map() };
 
 async function setup(read: () => Promise<KindleSnapshot> = async () => empty) {
-  const dir = await mkdtemp(join(tmpdir(), 'marginalia-api-'));
+  const dir = await mkdtemp(join(tmpdir(), 'tomeru-api-'));
   const settings = new SettingsStore(join(dir, 'settings.json'));
   await settings.load();
   const history = new HistoryStore(join(dir, 'history.json'));

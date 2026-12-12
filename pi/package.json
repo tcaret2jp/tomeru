@@ -1,5 +1,5 @@
 {
-  "name": "@marginalia/pi",
+  "name": "@tomeru/pi",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -15,6 +15,6 @@
     "playwright-core": "^1.56.0"
   },
   "devDependencies": {
-    "@marginalia/shared": "*"
+    "@tomeru/shared": "*"
   }
 }

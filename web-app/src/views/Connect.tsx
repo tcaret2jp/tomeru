@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { ApiFailure, PiClient, normalizeBase } from '../lib/api.js';
 import { store } from '../lib/store.js';
 
-const KEY = 'marginalia.piUrl';
+const KEY = 'tomeru.piUrl';
 let memoryUrl = '';
 export const savedUrl = () => store.get(KEY) ?? memoryUrl;
 export const forgetUrl = () => { memoryUrl = ''; store.remove(KEY); };

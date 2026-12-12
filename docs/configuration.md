@@ -6,13 +6,13 @@ Nothing in this file is a real value. Real values live only on the Pi, outside t
 
 | What | Path | Who writes it | Mode |
 | --- | --- | --- | --- |
-| Config (`config.json`) | `~/.config/marginalia/config.json` | You, by hand | 600 |
-| Notion integration token | `~/.config/marginalia/notion-token` | You, by hand | **600 (required)** |
-| Settings (`settings.json`) | `~/.local/state/marginalia/settings.json` | The web app, through the API | 600 |
-| Import history | `~/.local/state/marginalia/` | The service | 600 |
-| Amazon browser profile (cookies) | `~/.local/state/marginalia/` | The service | 700 |
+| Config (`config.json`) | `~/.config/tomeru/config.json` | You, by hand | 600 |
+| Notion integration token | `~/.config/tomeru/notion-token` | You, by hand | **600 (required)** |
+| Settings (`settings.json`) | `~/.local/state/tomeru/settings.json` | The web app, through the API | 600 |
+| Import history | `~/.local/state/tomeru/` | The service | 600 |
+| Amazon browser profile (cookies) | `~/.local/state/tomeru/` | The service | 700 |
 
-The directories follow `XDG_CONFIG_HOME` / `XDG_STATE_HOME`. For tests or a second instance, override them with `MARGINALIA_CONFIG_DIR` and `MARGINALIA_STATE_DIR`.
+The directories follow `XDG_CONFIG_HOME` / `XDG_STATE_HOME`. For tests or a second instance, override them with `TOMERU_CONFIG_DIR` and `TOMERU_STATE_DIR`.
 
 Secret files must be regular files (not symlinks) that only you can read. Reading one fails with the `chmod` to run otherwise. Error messages never contain the secret or the contents of `config.json`.
 
@@ -42,8 +42,8 @@ All fields are optional. Unknown fields are an error, so typos do not pass silen
 2. Save it on the Pi:
 
 ```bash
-install -d -m 700 ~/.config/marginalia
-install -m 600 /dev/stdin ~/.config/marginalia/notion-token   # paste, then Ctrl-D
+install -d -m 700 ~/.config/tomeru
+install -m 600 /dev/stdin ~/.config/tomeru/notion-token   # paste, then Ctrl-D
 ```
 
 3. In Notion, share the Books and Highlights databases with the integration.

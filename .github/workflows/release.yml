@@ -52,7 +52,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "$TAG" --notes "Marginalia $TAG"
+            || gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "$TAG" --notes "Tomeru $TAG"
           gh release upload "$TAG" release-out/* --clobber --repo "$REPO"
           # Published only after the files are attached.
           gh release edit "$TAG" --repo "$REPO" --draft=false

@@ -1,5 +1,5 @@
 {
-  "name": "marginalia",
+  "name": "tomeru",
   "private": true,
   "version": "0.1.0",
   "description": "Self-hosted Kindle highlights to Notion, running on a Raspberry Pi.",

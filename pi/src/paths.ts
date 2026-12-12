@@ -23,10 +23,10 @@ function override(env: Env, name: string): string | undefined {
 
 /** Hand-edited config and secrets. Never inside the repository. */
 export function configDir(env: Env = process.env): string {
-  return override(env, 'MARGINALIA_CONFIG_DIR') ?? join(xdg(env, 'XDG_CONFIG_HOME', join(homedir(), '.config')), 'marginalia');
+  return override(env, 'TOMERU_CONFIG_DIR') ?? join(xdg(env, 'XDG_CONFIG_HOME', join(homedir(), '.config')), 'tomeru');
 }
 
 /** Data the service writes: settings changed from the web app, history, browser profile. */
 export function stateDir(env: Env = process.env): string {
-  return override(env, 'MARGINALIA_STATE_DIR') ?? join(xdg(env, 'XDG_STATE_HOME', join(homedir(), '.local', 'state')), 'marginalia');
+  return override(env, 'TOMERU_STATE_DIR') ?? join(xdg(env, 'XDG_STATE_HOME', join(homedir(), '.local', 'state')), 'tomeru');
 }

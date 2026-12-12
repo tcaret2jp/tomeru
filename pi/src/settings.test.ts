@@ -37,7 +37,7 @@ describe('mergeSettings', () => {
 
 describe('SettingsStore', () => {
   it('starts from defaults, saves privately, and reloads', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'marginalia-state-')), 'sub', 'settings.json');
+    const path = join(await mkdtemp(join(tmpdir(), 'tomeru-state-')), 'sub', 'settings.json');
     const store = new SettingsStore(path);
     expect(await store.load()).toEqual(DEFAULT_SETTINGS);
     await store.update({ importFrequency: 'off' });
@@ -47,7 +47,7 @@ describe('SettingsStore', () => {
   });
 
   it('keeps every change when updates overlap', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'marginalia-state-')), 'settings.json');
+    const path = join(await mkdtemp(join(tmpdir(), 'tomeru-state-')), 'settings.json');
     const store = new SettingsStore(path);
     await store.load();
     await Promise.all([
@@ -60,7 +60,7 @@ describe('SettingsStore', () => {
   });
 
   it('does not save or apply an invalid update', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'marginalia-state-')), 'settings.json');
+    const path = join(await mkdtemp(join(tmpdir(), 'tomeru-state-')), 'settings.json');
     const store = new SettingsStore(path);
     await store.load();
     await expect(store.update({ importFrequency: 'weekly' })).rejects.toThrow(SettingsError);
@@ -69,7 +69,7 @@ describe('SettingsStore', () => {
   });
 
   it('does not lose an update that overlaps a reload', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'marginalia-state-')), 'settings.json');
+    const path = join(await mkdtemp(join(tmpdir(), 'tomeru-state-')), 'settings.json');
     const store = new SettingsStore(path);
     await store.load();
     await Promise.all([store.load(), store.update({ importFrequency: 'daily' }), store.load()]);
@@ -79,7 +79,7 @@ describe('SettingsStore', () => {
   });
 
   it('leaves no temp files behind', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'marginalia-state-'));
+    const dir = await mkdtemp(join(tmpdir(), 'tomeru-state-'));
     const store = new SettingsStore(join(dir, 'settings.json'));
     await store.load();
     await store.update({ importFrequency: 'off' });

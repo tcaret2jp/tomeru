@@ -13,11 +13,11 @@ describe('parseConfig', () => {
     const c = parseConfig({
       port: 9000,
       allowedLogins: ['me@github'],
-      allowedOrigins: ['https://marginalia.example.app'],
+      allowedOrigins: ['https://tomeru.example.app'],
       chromiumPath: '/opt/chromium',
     });
     expect(c.port).toBe(9000);
-    expect(c.allowedOrigins).toEqual(['https://marginalia.example.app']);
+    expect(c.allowedOrigins).toEqual(['https://tomeru.example.app']);
   });
 
   it.each([
@@ -35,7 +35,7 @@ describe('parseConfig', () => {
 
 describe('loadConfig / readSecret', () => {
   async function dir(): Promise<string> {
-    return mkdtemp(join(tmpdir(), 'marginalia-config-'));
+    return mkdtemp(join(tmpdir(), 'tomeru-config-'));
   }
 
   it('reports invalid JSON with the file path', async () => {

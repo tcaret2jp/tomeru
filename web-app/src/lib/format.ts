@@ -1,4 +1,4 @@
-import type { HistoryEntry, ImportFrequency, NextImportReason } from '@marginalia/shared';
+import type { HistoryEntry, ImportFrequency, NextImportReason } from '@tomeru/shared';
 
 export const FREQ_LABEL: Record<ImportFrequency, string> = {
   hourly: '1 時間ごと',

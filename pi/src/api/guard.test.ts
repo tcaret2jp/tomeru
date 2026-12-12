@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 
-const ORIGIN = 'https://marginalia.example.app';
+const ORIGIN = 'https://tomeru.example.app';
 const app = createApp({ allowedLogins: ['me@github'], allowedOrigins: [ORIGIN], version: '9.9.9' });
 const ME = { 'Tailscale-User-Login': 'me@github' };
 
@@ -75,7 +75,7 @@ describe('CORS', () => {
   });
 
   it('refuses a look-alike origin', async () => {
-    for (const o of [`${ORIGIN}.evil.example`, ORIGIN + '/', 'http://marginalia.example.app', 'null']) {
+    for (const o of [`${ORIGIN}.evil.example`, ORIGIN + '/', 'http://tomeru.example.app', 'null']) {
       expect((await get({ ...ME, Origin: o })).status).toBe(403);
     }
   });

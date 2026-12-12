@@ -1,4 +1,4 @@
-import type { ImportFrequency } from '@marginalia/shared';
+import type { ImportFrequency } from '@tomeru/shared';
 import { type ImportTrigger, ImportBusyError } from './importer.js';
 import { nextRun, type NextRun } from './schedule.js';
 

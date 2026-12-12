@@ -1,7 +1,7 @@
 import type {
   ApiError, ArchivedResponse, BookSummary, BooksResponse, HealthResponse, HistoryResponse,
   ImportStartedResponse, NewHighlightRequest, NewHighlightResponse, Settings, StatusResponse,
-} from '@marginalia/shared';
+} from '@tomeru/shared';
 
 /** Why a call failed, in the terms the screens use. */
 export class ApiFailure extends Error {

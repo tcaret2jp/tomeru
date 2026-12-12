@@ -1,4 +1,4 @@
-import type { HistoryEntry, StatusResponse } from '@marginalia/shared';
+import type { HistoryEntry, StatusResponse } from '@tomeru/shared';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiFailure } from '../lib/api.js';
 import { useApp } from '../lib/ctx.js';

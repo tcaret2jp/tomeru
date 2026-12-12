@@ -1,4 +1,4 @@
-import type { HistoryEntry, ImportEntry } from '@marginalia/shared';
+import type { HistoryEntry, ImportEntry } from '@tomeru/shared';
 import type { HistoryStore } from './history.js';
 import type { KindleBook, KindleHighlight } from './kindle/types.js';
 

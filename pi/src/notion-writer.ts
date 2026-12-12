@@ -17,7 +17,7 @@ export function createNotionWriter(client: NotionClient, targets: () => SyncTarg
       const archived = await archiveMissing(client, t, snapshot.fullyRead, {}, signal);
       if (synced.skipped.length > 0 || archived.suspicious.length > 0) {
         // Not an error, but worth a trace in the service log. The importer only keeps counts.
-        console.warn(`marginalia: ${synced.skipped.length} skipped, ${archived.suspicious.length} books not archived (suspicious)`);
+        console.warn(`tomeru: ${synced.skipped.length} skipped, ${archived.suspicious.length} books not archived (suspicious)`);
       }
       return {
         added: synced.booksAdded + synced.highlightsAdded,

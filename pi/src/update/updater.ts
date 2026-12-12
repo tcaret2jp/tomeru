@@ -17,7 +17,7 @@ export const MAX_STARTS = 3;
 export interface Release { tag: string; archiveUrl: string; sha256Url: string }
 
 export interface UpdaterDeps {
-  /** ~/.local/share/marginalia: holds `current` (symlink) and `releases/`. */
+  /** ~/.local/share/tomeru: holds `current` (symlink) and `releases/`. */
   root: string;
   version: string;
   history: HistoryStore;
@@ -70,7 +70,7 @@ export class Updater {
       const a = j.assets?.find((x) => x.name === name);
       return typeof a?.browser_download_url === 'string' && a.browser_download_url === `${DOWNLOAD_PREFIX}${j.tag_name}/${name}` ? a.browser_download_url : undefined;
     };
-    const archiveUrl = find(`marginalia-${j.tag_name}.tar.gz`), sha256Url = find(`marginalia-${j.tag_name}.tar.gz.sha256`);
+    const archiveUrl = find(`tomeru-${j.tag_name}.tar.gz`), sha256Url = find(`tomeru-${j.tag_name}.tar.gz.sha256`);
     this.latest = archiveUrl && sha256Url ? { tag: j.tag_name, archiveUrl, sha256Url } : undefined;
     return this.available();
   }

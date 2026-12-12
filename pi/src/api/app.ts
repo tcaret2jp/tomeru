@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import type { HealthResponse } from '@marginalia/shared';
+import type { HealthResponse } from '@tomeru/shared';
 import { VERSION } from '../version.js';
 import { type ApiEnv, type GuardOptions, guard } from './guard.js';
 import { type BookRouteDeps, bookRoutes } from './books.js';
@@ -48,7 +48,7 @@ export function createApp(deps: AppDeps): Hono<ApiEnv> {
     // The name and the stack frames are enough to find the place.
     const e = err instanceof Error ? err : new Error('non-error thrown');
     const frames = (e.stack ?? '').split('\n').filter((l) => l.trimStart().startsWith('at ')).slice(0, 5);
-    console.error(`marginalia api error: ${/^\w{1,40}$/.test(e.name) ? e.name : 'Error'}\n${frames.join('\n')}`);
+    console.error(`tomeru api error: ${/^\w{1,40}$/.test(e.name) ? e.name : 'Error'}\n${frames.join('\n')}`);
     return c.json({ error: 'internal_error' }, 500);
   });
   return app;

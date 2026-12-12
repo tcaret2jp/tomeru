@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { AmazonState, ApiError, HistoryResponse, ImportStartedResponse, Settings, StatusResponse } from '@marginalia/shared';
+import type { AmazonState, ApiError, HistoryResponse, ImportStartedResponse, Settings, StatusResponse } from '@tomeru/shared';
 import type { HistoryStore } from '../history.js';
 import { ImportBusyError, type Importer } from '../importer.js';
 import type { NextRun } from '../schedule.js';
@@ -90,10 +90,10 @@ export function routes(deps: RouteDeps): Hono<ApiEnv> {
     deps.importer
       .run('manual')
       .catch((err) => {
-        if (!(err instanceof ImportBusyError)) console.error('marginalia: manual import crashed');
+        if (!(err instanceof ImportBusyError)) console.error('tomeru: manual import crashed');
       })
       .finally(() => deps.changed())
-      .catch(() => console.error('marginalia: could not reschedule after a manual import'));
+      .catch(() => console.error('tomeru: could not reschedule after a manual import'));
     return c.json({ started: true } satisfies ImportStartedResponse, 202);
   });
 
@@ -112,7 +112,7 @@ export function routes(deps: RouteDeps): Hono<ApiEnv> {
   r.post('/v1/update', (c) => {
     if (!deps.updates?.available()) return c.json({ error: 'bad_request', detail: 'No newer version' } satisfies ApiError, 400);
     if (deps.importer.status().running) return c.json({ error: 'busy', detail: 'An import is running. Try again when it is done.' } satisfies ApiError, 409);
-    deps.updates.apply().catch(() => console.error('marginalia: manual update failed'));
+    deps.updates.apply().catch(() => console.error('tomeru: manual update failed'));
     return c.json({ started: true } satisfies ImportStartedResponse, 202);
   });
 

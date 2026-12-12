@@ -1,4 +1,4 @@
-import type { ImportFrequency } from '@marginalia/shared';
+import type { ImportFrequency } from '@tomeru/shared';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

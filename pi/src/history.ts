@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import type { HistoryEntry, ImportEntry, UpdateEntry } from '@marginalia/shared';
+import type { HistoryEntry, ImportEntry, UpdateEntry } from '@tomeru/shared';
 import { readJsonIfExists, writeJsonAtomic } from './fsutil.js';
 import { stateDir } from './paths.js';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HistoryEntry } from '@marginalia/shared';
+import type { HistoryEntry } from '@tomeru/shared';
 import { dayLabel, groupByDay, healthOf, isNotionId, whenLabel } from './format.js';
 import { normalizeBase as nb } from './api.js';
 

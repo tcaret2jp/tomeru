@@ -20,7 +20,7 @@ export interface ServiceOptions {
   stateDir: string;
   /** Reads Kindle. Until the browser reader exists, imports fail with a clear reason. */
   reader?: KindleReader;
-  /** ~/.local/share/marginalia (holds `current` and `releases/`). Self-update is off when it is not set. */
+  /** ~/.local/share/tomeru (holds `current` and `releases/`). Self-update is off when it is not set. */
   appRoot?: string;
   /** Overrides config.port (tests use 0). */
   port?: number;
@@ -47,7 +47,7 @@ const HTTP_DRAIN_MS = 3_000;
 
 /** Build and start everything. The API listens on 127.0.0.1 only. */
 export async function startService(opts: ServiceOptions): Promise<RunningService> {
-  const log = opts.log ?? ((m, e) => console.error(`marginalia: ${m}`, e === undefined ? '' : (e as Error)?.name ?? ''));
+  const log = opts.log ?? ((m, e) => console.error(`tomeru: ${m}`, e === undefined ? '' : (e as Error)?.name ?? ''));
   const { join } = await import('node:path');
   const settings = new SettingsStore(join(opts.stateDir, 'settings.json'));
   const history = new HistoryStore(join(opts.stateDir, 'history.json'));

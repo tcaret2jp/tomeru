@@ -1,4 +1,4 @@
-import type { BookSummary } from '@marginalia/shared';
+import type { BookSummary } from '@tomeru/shared';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiFailure } from '../lib/api.js';
 import { store } from '../lib/store.js';
@@ -8,8 +8,8 @@ import { Icon, type IconName } from '../icons.js';
 import { BookSheet } from './BookSheet.js';
 
 interface Saved { id: string; text: string; book: string; page?: number; at: string; tags: string[]; gone?: boolean }
-const RECENT = 'marginalia.recent';
-const BOOK = 'marginalia.book';
+const RECENT = 'tomeru.recent';
+const BOOK = 'tomeru.book';
 const TAGS = ['考え方', '仕事', '引用したい', 'あとで読む'];
 const MAX_CHARS = 100_000;
 
