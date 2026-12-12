@@ -9,7 +9,7 @@ import { createApp } from './app.js';
 
 const ME = { 'Tailscale-User-Login': 'me@github' };
 const JSON_H = { ...ME, 'Content-Type': 'application/json' };
-const ID = '434fdf11-aa03-80b8-a085-000b782a9f8c';
+const ID = '11111111-2222-4333-8444-555555555555';
 const empty: KindleSnapshot = { books: [], highlights: [], fullyRead: new Map() };
 
 async function setup(read: () => Promise<KindleSnapshot> = async () => empty) {

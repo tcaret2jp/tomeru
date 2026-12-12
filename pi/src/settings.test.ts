@@ -15,7 +15,7 @@ describe('mergeSettings', () => {
 
   it('normalizes Notion IDs to dashed lowercase', () => {
     const s = mergeSettings(DEFAULT_SETTINGS, { notion: { booksDataSourceId: ID.toUpperCase() } });
-    expect(s.notion.booksDataSourceId).toBe('434fdf11-aa03-80b8-a085-000b782a9f8c');
+    expect(s.notion.booksDataSourceId).toBe('11111111-2222-4333-8444-555555555555');
   });
 
   it('does not mutate the base', () => {
