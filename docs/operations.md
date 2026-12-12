@@ -31,8 +31,11 @@ The log has no highlight text, page text or tokens, only short messages and erro
 The service listens on `127.0.0.1:<port>` only. Publish it to your tailnet (never with Funnel):
 
 ```bash
+sudo tailscale set --operator="$USER"      # once, so serve does not need sudo
 tailscale serve --bg --https=443 http://127.0.0.1:8787
 ```
+
+HTTPS must be enabled for the tailnet (admin console, DNS, HTTPS Certificates).
 
 Use the port from `config.json`. `tailscale serve status` shows what is published.
 
