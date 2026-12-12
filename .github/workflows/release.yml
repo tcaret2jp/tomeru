@@ -1,0 +1,59 @@
+name: Release
+# Runs only when a Release is published on GitHub. Nothing is shipped on a plain push.
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    if: ${{ !github.event.release.prerelease && !github.event.release.draft }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Test
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+      - name: Package the Pi service
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: scripts/package-release.sh "$TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release-out/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release-out
+      - name: Attach the files to the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" release-out/* --clobber --repo "$REPO"
+      # The web app is deployed by Vercel from the `release` branch only (see docs/releasing.md).
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Move the release branch to this Release
+        run: git push origin "HEAD:refs/heads/release" --force

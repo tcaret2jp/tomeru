@@ -27,3 +27,4 @@ storage-state*.json
 .idea/
 .vscode/*
 !.vscode/extensions.json
+release-out/
