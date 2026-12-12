@@ -140,6 +140,7 @@ export async function syncToNotion(
   targets: SyncTargets,
   books: KindleBook[],
   highlights: KindleHighlight[],
+  signal?: AbortSignal,
 ): Promise<SyncResult> {
   // Check everything before anything is written.
   const uniqueBooks = new Map<string, KindleBook>();
@@ -153,7 +154,7 @@ export async function syncToNotion(
     checkKey('ASIN', h.asin);
     if (!uniqueHighlights.has(h.id)) uniqueHighlights.set(h.id, h);
   }
-  return exclusive(targetKey(targets), () => run(client, targets, [...uniqueBooks.values()], [...uniqueHighlights.values()]));
+  return exclusive(targetKey(targets), () => run(client, targets, [...uniqueBooks.values()], [...uniqueHighlights.values()], signal));
 }
 
 async function run(
@@ -161,6 +162,7 @@ async function run(
   targets: SyncTargets,
   books: KindleBook[],
   highlights: KindleHighlight[],
+  signal: AbortSignal | undefined,
 ): Promise<SyncResult> {
   const result: SyncResult = {
     booksAdded: 0,
@@ -172,11 +174,12 @@ async function run(
     duplicates: [],
   };
 
-  const existingBooks = indexBy(await queryAll(client, targets.booksDataSourceId, nonEmpty('ASIN')), 'ASIN', result.duplicates);
+  const existingBooks = indexBy(await queryAll(client, targets.booksDataSourceId, nonEmpty('ASIN'), signal), 'ASIN', result.duplicates);
   const bookPageIds = new Map<string, string>();
   const parent = (id: string) => ({ type: 'data_source_id', data_source_id: id });
 
   for (const book of books) {
+    signal?.throwIfAborted();
     if (tooLong(book.title) || tooLong(book.author)) {
       result.skipped.push(`book ${book.asin}: too long`);
       continue;
@@ -186,7 +189,7 @@ async function run(
       const created = await client.request<Page>('POST', '/v1/pages', {
         parent: parent(targets.booksDataSourceId),
         properties: bookProps(book),
-      });
+      }, { signal });
       bookPageIds.set(book.asin, created.id);
       result.booksAdded++;
       continue;
@@ -194,7 +197,7 @@ async function run(
     bookPageIds.set(book.asin, page.id);
     const d = bookDiff(page, book);
     if (d.title || d.author || d.cover) {
-      await client.request('PATCH', `/v1/pages/${page.id}`, { properties: bookProps(book, d) }, { idempotent: true });
+      await client.request('PATCH', `/v1/pages/${page.id}`, { properties: bookProps(book, d) }, { idempotent: true, signal });
       result.booksUpdated++;
     } else result.unchanged++;
   }
@@ -202,12 +205,13 @@ async function run(
   for (const [asin, page] of existingBooks) if (!bookPageIds.has(asin)) bookPageIds.set(asin, page.id);
 
   const existingHighlights = indexBy(
-    await queryAll(client, targets.highlightsDataSourceId, nonEmpty('Highlight ID')),
+    await queryAll(client, targets.highlightsDataSourceId, nonEmpty('Highlight ID'), signal),
     'Highlight ID',
     result.duplicates,
   );
 
   for (const h of highlights) {
+    signal?.throwIfAborted();
     const bookPageId = bookPageIds.get(h.asin);
     if (!bookPageId) {
       result.skipped.push(`highlight ${h.id}: unknown book ${h.asin}`);
@@ -224,7 +228,7 @@ async function run(
         result.skipped.push(`highlight ${h.id}: too large`);
         continue;
       }
-      await client.request('POST', '/v1/pages', body);
+      await client.request('POST', '/v1/pages', body, { signal });
       result.highlightsAdded++;
       continue;
     }
@@ -238,7 +242,7 @@ async function run(
       result.skipped.push(`highlight ${h.id}: too large`);
       continue;
     }
-    await client.request('PATCH', `/v1/pages/${page.id}`, body, { idempotent: true });
+    await client.request('PATCH', `/v1/pages/${page.id}`, body, { idempotent: true, signal });
     result.highlightsUpdated++;
   }
   return result;

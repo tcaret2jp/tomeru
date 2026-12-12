@@ -138,7 +138,7 @@ describe('syncToNotion', () => {
     const spy = { request: (m: string, p: string, b?: unknown, o?: unknown) => (m === 'POST' && p === '/v1/pages' ? (seen.push(o), orig(m, p, b, o)) : orig(m, p, b, o)) };
     await syncToNotion(spy as never, T, [book('A1')], [hl('h1')]);
     expect(seen.length).toBe(2);
-    expect(seen.every((o) => o === undefined)).toBe(true);
+    expect(seen.every((o) => !(o as { idempotent?: boolean } | undefined)?.idempotent)).toBe(true);
   });
 
   it('creates one row when the input repeats an ID', async () => {
@@ -196,5 +196,17 @@ describe('syncToNotion', () => {
     ]);
     expect(n.sources.get('B')).toHaveLength(1);
     expect(n.sources.get('H')).toHaveLength(1);
+  });
+
+  it('stops writing when it is aborted', async () => {
+    const n = new FakeNotion('B', 'H');
+    const ac = new AbortController();
+    const real = n.client.request.bind(n.client) as (...a: unknown[]) => Promise<unknown>;
+    let posts = 0;
+    const counting = { request: (m: string, p: string, b?: unknown, o?: unknown) => (p === '/v1/pages' && ++posts === 2 && ac.abort(), real(m, p, b, o)) };
+    await expect(
+      syncToNotion(counting as never, T, [book('A1')], [hl('h1'), hl('h2'), hl('h3'), hl('h4')], ac.signal),
+    ).rejects.toThrow();
+    expect(n.sources.get('H')!.length).toBeLessThan(4);
   });
 });

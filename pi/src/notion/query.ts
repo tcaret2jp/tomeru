@@ -8,7 +8,7 @@ interface QueryResponse {
 }
 
 /** Read every page of a data source that matches `filter`. Reads are safe to retry. */
-export async function queryAll(client: NotionClient, dataSourceId: string, filter?: unknown): Promise<Page[]> {
+export async function queryAll(client: NotionClient, dataSourceId: string, filter?: unknown, signal?: AbortSignal): Promise<Page[]> {
   const pages: Page[] = [];
   let cursor: string | undefined;
   do {
@@ -16,7 +16,7 @@ export async function queryAll(client: NotionClient, dataSourceId: string, filte
       'POST',
       `/v1/data_sources/${dataSourceId}/query`,
       { page_size: 100, ...(filter ? { filter } : {}), ...(cursor ? { start_cursor: cursor } : {}) },
-      { idempotent: true },
+      { idempotent: true, signal },
     );
     pages.push(...res.results);
     if (!res.has_more) break;

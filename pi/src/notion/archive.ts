@@ -37,8 +37,9 @@ export function archiveMissing(
   targets: SyncTargets,
   fullyRead: Map<string, Set<string>>,
   options: ArchiveOptions = {},
+  signal?: AbortSignal,
 ): Promise<ArchiveResult> {
-  return exclusive(targetKey(targets), () => run(client, targets, fullyRead, options));
+  return exclusive(targetKey(targets), () => run(client, targets, fullyRead, options, signal));
 }
 
 async function run(
@@ -46,15 +47,16 @@ async function run(
   targets: SyncTargets,
   fullyRead: Map<string, Set<string>>,
   options: ArchiveOptions,
+  signal: AbortSignal | undefined,
 ): Promise<ArchiveResult> {
   const result: ArchiveResult = { archived: 0, suspicious: [] };
   if (fullyRead.size === 0) return result;
 
-  const books = await queryAll(client, targets.booksDataSourceId, nonEmpty('ASIN'));
+  const books = await queryAll(client, targets.booksDataSourceId, nonEmpty('ASIN'), signal);
   const asinByPageId = new Map<string, string>();
   for (const b of books) asinByPageId.set(b.id, readText(b.properties.ASIN));
 
-  const highlights = await queryAll(client, targets.highlightsDataSourceId, nonEmpty('Highlight ID'));
+  const highlights = await queryAll(client, targets.highlightsDataSourceId, nonEmpty('Highlight ID'), signal);
   // A highlight seen under any book is not gone, even if Notion links it to another one.
   const seenAnywhere = new Set<string>();
   for (const ids of fullyRead.values()) for (const id of ids) seenAnywhere.add(id);
@@ -86,7 +88,8 @@ async function run(
       continue;
     }
     for (const page of pages) {
-      await client.request('PATCH', `/v1/pages/${page.id}`, { properties: { 'Archived?': { checkbox: true } } }, { idempotent: true });
+      signal?.throwIfAborted();
+      await client.request('PATCH', `/v1/pages/${page.id}`, { properties: { 'Archived?': { checkbox: true } } }, { idempotent: true, signal });
       result.archived++;
     }
   }
