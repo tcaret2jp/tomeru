@@ -17,6 +17,20 @@ systemctl --user daemon-reload
 systemctl --user enable --now tomeru
 ```
 
+## Sign in to Amazon (once)
+
+Tomeru reads Kindle with the cookies of a browser you signed in yourself. It never asks for or stores your Amazon password, and it does not use a password manager. On the Pi's own screen (desktop or VNC), in a terminal:
+
+```bash
+cd ~/.local/share/tomeru/current && node pi/dist/login.js
+```
+
+A Chromium window opens on Amazon's sign-in page. Sign in there (2-step verification included); the window closes by itself once the notebook page loads. The cookies stay in `~/.local/state/tomeru/amazon-profile` (mode 700).
+
+The service checks the session 20 seconds after it starts and every 6 hours (every 10 minutes while it is gone, so signing in again is noticed without a restart), and the web app shows "ログイン中" or "切れています". When it says "切れています", run the command above again. A check that fails for another reason (no network, no Chromium) leaves the state as it was.
+
+Anyone who can read that folder can act as you on Amazon, so treat it like a password file: do not back it up to cloud storage, and delete the folder to sign out.
+
 ## Look at it
 
 ```bash

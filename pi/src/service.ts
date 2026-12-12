@@ -12,6 +12,7 @@ import { SettingsStore } from './settings.js';
 import { VERSION } from './version.js';
 import { Updater, canUpdate } from './update/updater.js';
 import { execFile } from 'node:child_process';
+import { AmazonSession, playwrightLauncher, profileDirIn } from './kindle/session.js';
 
 export interface ServiceOptions {
   config: Config;
@@ -53,6 +54,7 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
   const history = new HistoryStore(join(opts.stateDir, 'history.json'));
   await Promise.all([settings.load(), history.load()]);
 
+  const amazon = new AmazonSession(playwrightLauncher(profileDirIn(opts.stateDir), opts.config.chromiumPath), (m, e) => log(m, e));
   const client = new NotionClient({ token: opts.notionToken });
   const importer = new Importer({
     reader: opts.reader ?? notReady,
@@ -91,7 +93,7 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
       history,
       importer,
       next: () => scheduler.next(),
-      amazon: () => 'unknown',
+      amazon: () => amazon.state(),
       changed: () => scheduler.reschedule(),
       updates: updater && { available: () => updater!.available(), check: () => updater!.check(), apply: () => updater!.apply('manual') },
     },
@@ -103,6 +105,13 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
     s.once('error', reject);
   });
   scheduler.start();
+  // Is the saved Amazon login still good? Soon after start, then every 6 hours; every 10 minutes
+  // while it is gone, so signing in again with `login` is noticed without a restart.
+  const amazonCheck = () => void amazon.checkIfDue(6 * 3_600_000, 10 * 60_000);
+  const amazonFirst = setTimeout(amazonCheck, 20_000);
+  const amazonTimer = setInterval(amazonCheck, 60_000);
+  amazonFirst.unref();
+  amazonTimer.unref();
   if (updater) {
     const up = updater;
     // After an update: count this start, or go back if the new version keeps failing.
@@ -124,6 +133,9 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
     stop() {
       stopping ??= (async () => {
         scheduler.stop();
+        clearTimeout(amazonFirst);
+        clearInterval(amazonTimer);
+        const amazonClosed = amazon.close();
         if (updateTimer) clearInterval(updateTimer);
         // Stop the import first: it is what takes time, and systemd's limit is already running.
         importer.cancel();
@@ -135,7 +147,7 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
         clearTimeout(force);
         // An import started by a request that was already in flight when we began.
         importer.cancel();
-        await Promise.race([importer.whenIdle(), new Promise((r) => setTimeout(r, STOP_WAIT_MS).unref())]);
+        await Promise.race([Promise.all([importer.whenIdle(), amazonClosed]), new Promise((r) => setTimeout(r, STOP_WAIT_MS).unref())]);
       })();
       return stopping;
     },
