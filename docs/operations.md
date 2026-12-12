@@ -1,0 +1,41 @@
+# Running Marginalia on the Pi
+
+The service runs as a systemd **user** unit, so it needs no root and keeps the owner's files private.
+
+## Install
+
+```bash
+sudo loginctl enable-linger "$USER"        # keep user services running without a login
+mkdir -p ~/.local/share/marginalia ~/.config/systemd/user ~/.local/state/marginalia
+```
+
+Put the built app in `~/.local/share/marginalia/current` (it holds `pi/dist`, `shared/dist` and `node_modules`), write `~/.config/marginalia/config.json` and `notion-token` as in [configuration.md](configuration.md), then:
+
+```bash
+cp deploy/marginalia.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now marginalia
+```
+
+## Look at it
+
+```bash
+systemctl --user status marginalia
+journalctl --user -u marginalia -n 50
+```
+
+The log has no highlight text, page text or tokens, only short messages and error names.
+
+## Share it on the tailnet
+
+The service listens on `127.0.0.1:<port>` only. Publish it to your tailnet (never with Funnel):
+
+```bash
+tailscale serve --bg --https=443 http://127.0.0.1:8787
+```
+
+Use the port from `config.json`. `tailscale serve status` shows what is published.
+
+## Restart and stop
+
+`systemctl --user restart marginalia`. A running import is asked to stop first (up to 10 seconds), and the next start carries on from the saved settings and history. If the service crashes, systemd starts it again after 5 seconds; after 10 starts in 5 minutes systemd gives up and leaves it failed. Then run `systemctl --user reset-failed marginalia` and `systemctl --user start marginalia`.
