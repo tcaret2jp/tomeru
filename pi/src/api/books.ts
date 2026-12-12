@@ -218,7 +218,9 @@ export function bookRoutes(deps: BookRouteDeps): Hono<ApiEnv> {
         throw err;
       });
       if (noDashes(page.parent?.data_source_id) !== noDashes(t.highlightsDataSourceId)) throw new Invalid('That highlight was not found');
-      if (readText(page.properties['Highlight ID']) !== '') throw new Invalid('Only highlights added by hand can be undone here');
+      const hid = page.properties['Highlight ID'];
+      // The column must exist: a renamed column must not make Kindle rows look hand-entered.
+      if (!hid || !Array.isArray(hid.rich_text) || readText(hid) !== '') throw new Invalid('Only highlights added by hand can be undone here');
       await deps.client.request('PATCH', `/v1/pages/${page.id}`, { properties: { 'Archived?': { checkbox: true } } }, { idempotent: true });
       return c.json({ archived: true });
     } catch (err) {

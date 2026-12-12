@@ -173,6 +173,9 @@ describe('manual highlights', () => {
   it('undoes a highlight added by hand by archiving it, and nothing else', async () => {
     const { app, n, bookId } = await withBook();
     const id = (await (await post(app, '/v1/highlights', { bookId, text: 'q' })).json()).id as string;
+    n.sources.get('H')!.find((x) => x.id === id)!.properties['Highlight ID'] = { rich_text: [] };
+    const noCol = n.addRow('H', { Text: { title: [{ text: { content: 'no id column' } }] } });
+    expect((await post(app, `/v1/highlights/${noCol.id}/archive`, {})).status).toBe(400);
     const kindle = n.addRow('H', { Text: { title: [{ text: { content: 'from kindle' } }] }, 'Highlight ID': { rich_text: [{ text: { content: 'abc' } }] } });
     expect((await post(app, `/v1/highlights/${kindle.id}/archive`, {})).status).toBe(400);
     expect(n.sources.get('H')!.find((x) => x.id === kindle.id)!.properties['Archived?']).toBeUndefined();
