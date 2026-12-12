@@ -46,3 +46,41 @@ export interface HistoryResponse {
 export interface ImportStartedResponse {
   started: true;
 }
+
+/** A row of DB_Books, as the "add a highlight" page needs it. */
+export interface BookSummary {
+  /** The Notion page ID. Use it as `bookId` when adding a highlight. */
+  id: string;
+  title: string;
+  author: string;
+  isbn: string;
+  /** Kindle, paper, both, or empty: same as the Source property in Notion. */
+  source: 'Kindle' | '紙' | 'Kindle・紙' | '';
+}
+
+export interface BooksResponse {
+  books: BookSummary[];
+}
+
+export interface NewBookRequest {
+  title: string;
+  author?: string;
+  isbn?: string;
+}
+
+export interface NewHighlightRequest {
+  bookId: string;
+  text: string;
+  page?: number;
+  note?: string;
+  tags?: string[];
+  /** A random ID the page makes per tap. Sending it again returns the first result instead of adding twice. */
+  clientId?: string;
+}
+
+export interface NewHighlightResponse {
+  /** The Notion page ID of the new highlight. */
+  id: string;
+  /** True when this clientId had already been saved. */
+  duplicate: boolean;
+}

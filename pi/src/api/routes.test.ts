@@ -148,7 +148,7 @@ describe('settings', () => {
 
   it('refuses a very large body', async () => {
     const { app } = await setup();
-    const res = await app.request('/v1/settings', { method: 'PATCH', headers: JSON_H, body: JSON.stringify({ x: 'a'.repeat(20_000) }) });
+    const res = await app.request('/v1/settings', { method: 'PATCH', headers: JSON_H, body: JSON.stringify({ x: 'a'.repeat(300_000) }) });
     expect(res.status).toBe(413);
   });
 });

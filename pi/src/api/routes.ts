@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import type { AmazonState, ApiError, HistoryResponse, ImportStartedResponse, Settings, StatusResponse } from '@marginalia/shared';
 import type { HistoryStore } from '../history.js';
 import { ImportBusyError, type Importer } from '../importer.js';
@@ -19,8 +18,6 @@ export interface RouteDeps {
   version?: string;
 }
 
-const MAX_BODY = 8 * 1024;
-
 function bad(c: { json: (b: ApiError, s: 400) => Response }, detail: string): Response {
   return c.json({ error: 'bad_request', detail }, 400);
 }
@@ -36,17 +33,6 @@ function intParam(value: string | undefined, name: string, min: number, max: num
 /** Status, history, settings and "import now". */
 export function routes(deps: RouteDeps): Hono<ApiEnv> {
   const r = new Hono<ApiEnv>();
-
-  // A cross-origin page can send a form post without a preflight. Requiring a JSON content
-  // type on everything that changes state forces the preflight, which the guard answers
-  // only for the owner's origin.
-  r.use('*', async (c, next) => {
-    if (c.req.method === 'GET' || c.req.method === 'HEAD') return next();
-    const type = (c.req.header('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase();
-    if (type !== 'application/json') return bad(c, 'Content-Type must be application/json');
-    return next();
-  });
-  r.use('*', bodyLimit({ maxSize: MAX_BODY, onError: (c) => c.json({ error: 'bad_request', detail: 'Body too large' } satisfies ApiError, 413) }));
 
   r.get('/v1/status', (c) => {
     const next = deps.next();

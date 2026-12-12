@@ -29,10 +29,12 @@ export interface PageProperty {
   checkbox?: boolean;
   relation?: Array<{ id: string }>;
   files?: Array<{ type: string; external?: { url: string } }>;
+  formula?: { string?: string | null };
 }
 
 export interface Page {
   id: string;
+  parent?: { type?: string; data_source_id?: string };
   properties: Record<string, PageProperty | undefined>;
 }
 

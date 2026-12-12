@@ -8,6 +8,11 @@ export class FakeNotion {
   failNext?: { match: RegExp; error: Error };
   private n = 0;
 
+  /** Real Notion page IDs are UUIDs. */
+  private nextId(): string {
+    return `00000000-0000-4000-8000-${String(++this.n).padStart(12, '0')}`;
+  }
+
   constructor(...sourceIds: string[]) {
     for (const id of sourceIds) this.sources.set(id, []);
   }
@@ -34,11 +39,19 @@ export class FakeNotion {
         return JSON.parse(JSON.stringify({ results: slice, has_more: more, next_cursor: more ? String(start + size) : null }));
       }
       if (method === 'POST' && path === '/v1/pages') {
-        const page: Page = { id: `page-${++this.n}`, properties: this.toRead(body.properties) };
+        const page: Page = { id: this.nextId(), properties: this.toRead(body.properties) };
         this.sources.get(body.parent.data_source_id)!.push(page);
         return JSON.parse(JSON.stringify(page));
       }
       m = path.match(/^\/v1\/pages\/([^/]+)$/);
+      if (method === 'GET' && m) {
+        for (const [src, pages] of this.sources) {
+          const found = pages.find((p) => p.id === m![1]);
+          if (found) return JSON.parse(JSON.stringify({ ...found, parent: { type: 'data_source_id', data_source_id: src } }));
+        }
+        const { NotionError } = await import('./client.js');
+        throw new NotionError('not found', 404, 'object_not_found');
+      }
       if (method === 'PATCH' && m) {
         const page = [...this.sources.values()].flat().find((p) => p.id === m![1])!;
         Object.assign(page.properties, this.toRead(body.properties));
@@ -66,7 +79,7 @@ export class FakeNotion {
 
   /** Add a row as a person would: only the properties given. */
   addRow(sourceId: string, properties: Record<string, any>): Page {
-    const page: Page = { id: `page-${++this.n}`, properties: this.toRead(properties) };
+    const page: Page = { id: this.nextId(), properties: this.toRead(properties) };
     this.sources.get(sourceId)!.push(page);
     return page;
   }
