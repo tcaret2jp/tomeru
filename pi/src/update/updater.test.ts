@@ -99,6 +99,11 @@ describe('apply', () => {
   });
 });
 
+/** Waits for the file writes behind the health timer; a fixed delay is too short on a slow CI machine. */
+async function settled(): Promise<void> {
+  for (let i = 0; i < 200 && history.list().entries.length === 0; i++) await new Promise((r) => setTimeout(r, 25));
+}
+
 describe('after the update', () => {
   async function updated() {
     const u = await make(); await u.check(); await u.apply('auto'); restarts = 0;
@@ -108,7 +113,7 @@ describe('after the update', () => {
     const n = await updated();
     expect(await n.onStartup()).toBe(false);
     expect(history.list().entries).toHaveLength(0);
-    timers[0]!(); await new Promise((r) => setTimeout(r, 30));
+    timers[0]!(); await settled();
     expect(history.list().entries[0]).toMatchObject({ kind: 'update', ok: true, from: '0.1.0', to: TAG });
     await expect(stat(join(root, 'update-pending.json'))).rejects.toThrow();
     expect(HEALTHY_MS).toBeGreaterThan(0);
@@ -139,7 +144,7 @@ describe('after the update', () => {
     await n.onStartup();
     const m = JSON.parse(await readFile(join(root, 'update-pending.json'), 'utf8'));
     await writeFile(join(root, 'update-pending.json'), JSON.stringify({ ...m, id: 'other' }));
-    timers[0]!(); await new Promise((r) => setTimeout(r, 30));
+    timers[0]!(); await new Promise((r) => setTimeout(r, 300)); // nothing should be written: give it time to
     expect(history.list().entries).toHaveLength(0);
     expect((await stat(join(root, 'update-pending.json'))).isFile()).toBe(true);
   });
