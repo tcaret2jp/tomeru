@@ -138,7 +138,7 @@ describe('Scheduler', () => {
   });
 
   it('tells the status page when the next import is', () => {
-    const { s } = setup({ last: Date.parse('2026-12-12T00:30:00Z') });
-    expect(s.next()).toEqual({ at: Date.parse('2026-12-12T01:30:00Z'), reason: 'interval' });
+    const { s } = setup({ last: Date.parse('2026-12-12T01:00:00Z') });
+    expect(s.next()).toEqual({ at: Date.parse('2026-12-12T02:00:00Z'), reason: 'interval' });
   });
 });

@@ -3,7 +3,6 @@ import { DAILY_HOUR, isQuietHour, nextRun } from './schedule.js';
 
 /** A JST wall-clock time as epoch ms. */
 const jst = (s: string) => Date.parse(`2026-12-${s}:00+09:00`);
-const HOUR = 3_600_000;
 
 describe('isQuietHour', () => {
   it.each([
@@ -20,22 +19,28 @@ describe('nextRun', () => {
     expect(nextRun(jst('12T10:00'), 'off', undefined)).toEqual({ at: undefined, reason: 'off' });
   });
 
-  it('runs at once when it never ran', () => {
-    expect(nextRun(jst('12T10:00'), 'hourly', undefined)).toEqual({ at: jst('12T10:00'), reason: 'interval' });
+  it('waits for the next :00 when it never ran', () => {
+    expect(nextRun(jst('12T10:20'), 'hourly', undefined)).toEqual({ at: jst('12T11:00'), reason: 'interval' });
   });
 
-  it('waits one interval after the last attempt', () => {
+  it('runs on the hour after the last automatic attempt', () => {
     expect(nextRun(jst('12T10:20'), 'hourly', jst('12T10:00'))).toEqual({ at: jst('12T11:00'), reason: 'interval' });
-    expect(nextRun(jst('12T10:20'), 'every6h', jst('12T10:00'))).toEqual({ at: jst('12T16:00'), reason: 'interval' });
+    // A run that finished a few minutes late still lands on the next :00.
+    expect(nextRun(jst('12T10:08'), 'hourly', jst('12T10:05'))).toEqual({ at: jst('12T11:00'), reason: 'interval' });
   });
 
-  it('runs at once when overdue', () => {
+  it('every6h runs at 00/06/12/18 JST', () => {
+    expect(nextRun(jst('12T10:20'), 'every6h', jst('12T10:00'))).toEqual({ at: jst('12T12:00'), reason: 'interval' });
+    expect(nextRun(jst('12T18:20'), 'every6h', jst('12T18:00'))).toEqual({ at: jst('13T00:00'), reason: 'interval' });
+  });
+
+  it('runs at once when a slot was missed', () => {
     expect(nextRun(jst('12T13:00'), 'hourly', jst('12T10:00'))).toEqual({ at: jst('12T13:00'), reason: 'overdue' });
   });
 
   it('moves a run that falls in the quiet hours to 07:00', () => {
-    expect(nextRun(jst('12T01:30'), 'hourly', jst('12T01:10'))).toEqual({ at: jst('12T07:00'), reason: 'after-quiet-hours' });
-    expect(nextRun(jst('12T23:30'), 'every6h', jst('12T22:00'))).toEqual({ at: jst('13T04:00') + 3 * HOUR, reason: 'after-quiet-hours' });
+    expect(nextRun(jst('12T01:30'), 'hourly', jst('12T01:00'))).toEqual({ at: jst('12T07:00'), reason: 'after-quiet-hours' });
+    expect(nextRun(jst('12T01:00'), 'every6h', jst('12T00:00'))).toEqual({ at: jst('12T07:00'), reason: 'after-quiet-hours' });
   });
 
   it('does not run while it is quiet, even when overdue', () => {
@@ -56,8 +61,7 @@ describe('nextRun', () => {
     expect(nextRun(jst('12T15:00'), 'daily', undefined).at).toBe(jst('12T15:00'));
   });
 
-  it('counts a failed attempt as an attempt', () => {
-    // The caller passes the time of the last attempt, good or bad.
+  it('counts a failed automatic attempt as an attempt', () => {
     expect(nextRun(jst('12T10:05'), 'hourly', jst('12T10:00')).at).toBe(jst('12T11:00'));
   });
 

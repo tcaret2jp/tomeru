@@ -14,10 +14,17 @@ export const QUIET_END_HOUR = 7;
  */
 export const DAILY_HOUR = 7;
 
+/** Automatic runs start on the hour, on a grid aligned to midnight JST (so every6h = 00/06/12/18). */
 const INTERVAL: Record<Exclude<ImportFrequency, 'off' | 'daily'>, number> = {
   hourly: HOUR,
   every6h: 6 * HOUR,
 };
+
+/** The first grid point (:00 JST) strictly after `ms`. */
+function nextSlot(ms: number, interval: number): number {
+  const jst = ms + JST_OFFSET;
+  return (Math.floor(jst / interval) + 1) * interval - JST_OFFSET;
+}
 
 /** Hour of day (0-23) in JST for an instant. */
 function jstHour(ms: number): number {
@@ -57,25 +64,27 @@ export interface NextRun {
  * When the next automatic import should run.
  *
  * - `off`: never.
- * - `hourly` / `every6h`: one interval after the last attempt (success or failure, so a
- *   broken login is not hammered), or now if there was none; moved past the quiet hours.
- * - `daily`: the next DAILY_HOUR JST. If the last attempt is older than a day and now is
- *   not quiet, it is overdue and runs now.
+ * - `hourly` / `every6h`: the next :00 (JST) after the last AUTOMATIC attempt (success or
+ *   failure, so a broken login is not hammered). If that moment has already passed (service
+ *   was down), it is overdue and runs now. A slot in the quiet hours moves to 07:00.
+ * - `daily`: the next DAILY_HOUR JST, with the same overdue rule.
  *
- * `lastAttemptAt` is the time of the last automatic or manual import, in epoch ms.
+ * `lastAutoAttemptAt` is the time of the last AUTOMATIC import, in epoch ms. Manual imports
+ * must not be passed: they never shift or skip the automatic schedule.
  */
-export function nextRun(now: number, frequency: ImportFrequency, lastAttemptAt: number | undefined): NextRun {
+export function nextRun(now: number, frequency: ImportFrequency, lastAutoAttemptAt: number | undefined): NextRun {
   if (frequency === 'off') return { at: undefined, reason: 'off' };
 
   if (frequency === 'daily') {
-    const scheduled = nextDaily(lastAttemptAt ?? now - DAY);
+    const scheduled = nextDaily(lastAutoAttemptAt ?? now - DAY);
     if (scheduled <= now) return { at: afterQuiet(now), reason: 'overdue' };
     return { at: scheduled, reason: 'daily' };
   }
 
-  const due = lastAttemptAt === undefined ? now : lastAttemptAt + INTERVAL[frequency];
-  const at = Math.max(due, now);
+  const slot = nextSlot(lastAutoAttemptAt ?? now, INTERVAL[frequency]);
+  const overdue = slot <= now;
+  const at = overdue ? now : slot;
   const moved = afterQuiet(at);
   if (moved !== at) return { at: moved, reason: 'after-quiet-hours' };
-  return { at, reason: at === now && lastAttemptAt !== undefined ? 'overdue' : 'interval' };
+  return { at, reason: overdue ? 'overdue' : 'interval' };
 }

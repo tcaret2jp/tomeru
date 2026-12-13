@@ -122,6 +122,12 @@ export class HistoryStore {
     return e ? structuredClone(e) : undefined;
   }
 
+  /** The newest automatic import. Manual ones are ignored so they never move the schedule. */
+  lastAutoImport(): ImportEntry | undefined {
+    const e = this.current().find((x): x is ImportEntry => x.kind === 'import' && x.trigger === 'auto');
+    return e ? structuredClone(e) : undefined;
+  }
+
   /** The newest import that worked. */
   lastSuccessfulImport(): ImportEntry | undefined {
     const e = this.current().find((x): x is ImportEntry => x.kind === 'import' && x.ok);

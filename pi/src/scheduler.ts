@@ -4,7 +4,7 @@ import { nextRun, type NextRun } from './schedule.js';
 
 export interface SchedulerDeps {
   frequency: () => ImportFrequency;
-  /** Epoch ms of the last import attempt, good or bad. */
+  /** Epoch ms of the last AUTOMATIC import attempt, good or bad. Manual imports are not counted. */
   lastAttemptAt: () => number | undefined;
   run: (trigger: ImportTrigger) => Promise<unknown>;
   now?: () => number;

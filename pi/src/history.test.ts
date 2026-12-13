@@ -94,6 +94,14 @@ describe('HistoryStore', () => {
     expect(new Set(s.list({ limit: 100 }).entries.map((e) => e.id)).size).toBe(20);
   });
 
+  it('lastAutoImport ignores manual imports', async () => {
+    const { s } = await store();
+    await s.add(imp({ trigger: 'auto', added: 1 }));
+    await s.add(imp({ trigger: 'manual', added: 2 }));
+    expect(s.lastImport()?.trigger).toBe('manual');
+    expect(s.lastAutoImport()?.added).toBe(1);
+  });
+
   it('finds the last import and the last good one', async () => {
     let t = Date.parse('2026-12-12T10:00:00Z');
     const { s } = await store(() => (t += 1000));

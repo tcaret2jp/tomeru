@@ -62,7 +62,7 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
   const scheduler = new Scheduler({
     frequency: () => settings.get().importFrequency,
     lastAttemptAt: () => {
-      const last = history.lastImport();
+      const last = history.lastAutoImport();
       return last ? Date.parse(last.at) : undefined;
     },
     run: (trigger) => importer.run(trigger),
