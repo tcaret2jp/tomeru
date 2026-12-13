@@ -136,6 +136,21 @@ export function profileDirIn(stateDir: string): string {
  * reason (no network, Chromium missing) leaves the state as it was: it says
  * nothing about the login, so it must not raise a false "log in again".
  */
+let lastCode: string | undefined;
+
+/** A one-time code Amazon has not seen from us yet: it refuses a code used twice, so wait for the next one. */
+async function freshCode(creds: AmazonCredentials): Promise<string | undefined> {
+  for (let i = 0; i < 8; i++) {
+    const code = await creds.otp?.();
+    if (!code || code !== lastCode) {
+      lastCode = code;
+      return code;
+    }
+    await new Promise((r) => setTimeout(r, 5_000));
+  }
+  return undefined;
+}
+
 /**
  * Fills Amazon's sign-in form on the page the browser is already on. The values go
  * straight into the form fields; nothing here logs them. True once the notebook opens.
@@ -155,13 +170,15 @@ export async function signInWithCredentials(browser: BrowserSession, creds: Amaz
   if (await browser.waitForUrl(isNotebookUrl, 8_000)) return true;
   // Two-step verification: only when Amazon asks for a code.
   if (await browser.evaluate(() => !!document.querySelector('#auth-mfa-otpcode'))) {
-    const code = await creds.otp?.();
+    const code = await freshCode(creds);
     if (!code || !(await browser.fill('#auth-mfa-otpcode', code, T))) return false; // no code: do not submit an empty one
     await browser.click('input[name="rememberDevice"]', 1_000);
     if (!(await browser.submit('#auth-mfa-otpcode', T))) return false;
   }
   return browser.waitForUrl(isNotebookUrl, 20_000);
 }
+
+const RETRY_MS = 600_000;
 
 export class AmazonSession {
   private current: AmazonState = 'unknown';
@@ -237,7 +254,7 @@ export class AmazonSession {
     await this.checking?.catch(() => undefined);
   }
 
-  /** Signs in again from 1Password on the page `browser` is on, at most once an hour so a wrong login cannot lock the account. */
+  /** Signs in again from 1Password on the page `browser` is on, at most once every 10 minutes so a wrong login cannot lock the account. */
   async recover(browser: BrowserSession): Promise<boolean> {
     if (!this.credentials) return false;
     try {
@@ -245,7 +262,7 @@ export class AmazonSession {
         const saved = (await readJsonIfExists(this.attemptFile)) as { at?: unknown } | undefined;
         if (typeof saved?.at === 'number') this.lastAutoLoginAt = saved.at;
       }
-      if (this.now() - this.lastAutoLoginAt < 3_600_000) return false;
+      if (this.now() - this.lastAutoLoginAt < RETRY_MS) return false;
       this.lastAutoLoginAt = this.now();
       if (this.attemptFile) await writeJsonAtomic(this.attemptFile, { at: this.lastAutoLoginAt });
       const ok = await signInWithCredentials(browser, await this.credentials());

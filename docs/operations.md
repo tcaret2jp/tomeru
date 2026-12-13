@@ -31,7 +31,7 @@ The service checks the session 20 seconds after it starts and every 6 hours (eve
 
 ### Signing in again by itself (1Password)
 
-When `onePassword` is set in `config.json`, a lost session is not left for you to fix: the service reads the Amazon login from 1Password with a service account and fills Amazon's sign-in form in the headless browser. It tries at most once an hour (remembered across restarts), which limits the risk of a wrong login locking the account, and it falls back to "切れています" when it fails.
+When `onePassword` is set in `config.json`, a lost session is not left for you to fix: the service reads the Amazon login from 1Password with a service account and fills Amazon's sign-in form in the headless browser. It tries at most once every 10 minutes (remembered across restarts), which limits the risk of a wrong login locking the account, and it falls back to "切れています" when it fails.
 
 1. Save the service account token (read-only, on the vault that holds the login): `umask 077; cat > ~/.config/op/service-account-token`, then Ctrl-D.
 2. In `config.json` add `"onePassword": {"vault": "<vault ID>", "item": "Amazon"}`. Use the vault **ID** (`op vault list`): a secret reference cannot contain non-ASCII names.

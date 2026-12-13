@@ -121,7 +121,7 @@ describe('signing in again from 1Password', () => {
     expect(await signInWithCredentials(f.browser, creds)).toBe(false);
   });
 
-  it('turns needs_login into signed_in, and tries only once an hour', async () => {
+  it('turns needs_login into signed_in, and tries only once every 10 minutes', async () => {
     const clock = { t: 1_000_000_000 };
     const logs: string[] = [];
     let reads = 0;
@@ -136,10 +136,10 @@ describe('signing in again from 1Password', () => {
     const s = new AmazonSession(launch, (m) => logs.push(m), () => clock.t, async () => (reads++, creds));
     expect(await s.check()).toBe('signed_in');
     s.report('needs_login');
-    clock.t += 600_000;
+    clock.t += 300_000;
     expect(await s.check()).toBe('needs_login');
     expect(reads).toBe(1);
-    clock.t += 3_600_000;
+    clock.t += 600_000;
     expect(await s.check()).toBe('signed_in');
     expect(logs.join(' ')).not.toContain('pw-from-op');
   });
