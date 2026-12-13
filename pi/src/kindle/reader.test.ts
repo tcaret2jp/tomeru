@@ -8,13 +8,16 @@ const NOTEBOOK = 'https://read.amazon.co.jp/notebook';
 const page = (over: Partial<RawAnnotationsPage> = {}): RawAnnotationsPage => ({ highlights: [], withoutId: 0, valid: true, nextToken: '', limitState: '', truncated: false, ...over });
 const hl = (id: string, text = 't') => ({ id, header: 'Yellow highlight | Location: 10', text, note: '' });
 
-function setup(opts: { landing?: string; books?: RawBook[]; complete?: boolean; pages?: Record<string, RawAnnotationsPage[]> } = {}) {
+function setup(opts: { signedOutUntilLogin?: boolean; landing?: string; books?: RawBook[]; complete?: boolean; pages?: Record<string, RawAnnotationsPage[]> } = {}) {
   const calls: Array<{ asin: string; token: string; limitState: string }> = [];
   const served: Record<string, number> = {};
-  const state = { closed: 0 };
+  const state = { closed: 0, loggedIn: false };
   const browser: BrowserSession = {
-    goto: async () => ({ url: opts.landing ?? NOTEBOOK, status: 200 }),
+    goto: async () => ({ url: opts.signedOutUntilLogin && !state.loggedIn ? 'https://www.amazon.co.jp/ap/signin' : opts.landing ?? NOTEBOOK, status: 200 }),
     waitForUrl: async () => true,
+    fill: async () => ((state.loggedIn = true), true),
+    click: async () => true,
+    submit: async () => true,
     evaluate: (async (fn: unknown, arg: { asin: string; token: string; limitState: string }) => {
       if (fn === collectLibrary) return { books: opts.books ?? [{ asin: 'B1', title: 'Book One', author: 'By: Someone', coverUrl: 'https://img/1.jpg' }], complete: opts.complete ?? true } satisfies RawLibrary;
       if (fn === fetchAnnotationsPage) {
@@ -27,7 +30,7 @@ function setup(opts: { landing?: string; books?: RawBook[]; complete?: boolean; 
     }) as BrowserSession['evaluate'],
     close: async () => void state.closed++,
   };
-  const session = new AmazonSession(async () => browser);
+  const session = new AmazonSession(async () => browser, undefined, Date.now, opts.signedOutUntilLogin ? async () => ({ username: 'u', password: 'p' }) : undefined);
   return { reader: createNotebookReader({ session, pauseMs: 0 }), session, calls, state };
 }
 
@@ -76,6 +79,13 @@ describe('createNotebookReader', () => {
     await expect(t.reader.read(signal())).rejects.toThrow(/Signed out of Amazon/);
     expect(t.session.state()).toBe('needs_login');
     expect(t.state.closed).toBe(1);
+  });
+
+  it('signs in again from 1Password before calling the session lost', async () => {
+    const t = setup({ signedOutUntilLogin: true });
+    const snap = await t.reader.read(signal());
+    expect(snap.books).toHaveLength(1);
+    expect(t.session.state()).toBe('signed_in');
   });
 
   it('refuses a page whose highlights have no ID, so nothing is written wrongly', async () => {

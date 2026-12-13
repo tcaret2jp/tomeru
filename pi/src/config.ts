@@ -14,6 +14,8 @@ export interface Config {
   allowedOrigins: string[];
   /** Chromium used for reading Kindle. */
   chromiumPath: string;
+  /** Where the Amazon login lives in 1Password. Absent: no automatic sign-in, use `npm run login`. */
+  onePassword?: { vault: string; item: string };
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -41,7 +43,7 @@ export function parseConfig(raw: unknown): Config {
     throw new ConfigError('config.json must be a JSON object');
   }
   const r = raw as Record<string, unknown>;
-  const known = new Set(Object.keys(DEFAULT_CONFIG));
+  const known = new Set([...Object.keys(DEFAULT_CONFIG), 'onePassword']);
   const unknown = Object.keys(r).filter((k) => !known.has(k));
   if (unknown.length > 0) throw new ConfigError(`config.json: unknown field(s): ${unknown.join(', ')}`);
 
@@ -72,6 +74,13 @@ export function parseConfig(raw: unknown): Config {
       throw new ConfigError('config.json: "chromiumPath" must be a non-empty string');
     }
     config.chromiumPath = r.chromiumPath;
+  }
+  if (r.onePassword !== undefined) {
+    const o = r.onePassword as Record<string, unknown> | null;
+    if (typeof o !== 'object' || o === null || Array.isArray(o) || typeof o.vault !== 'string' || o.vault === '' || typeof o.item !== 'string' || o.item === '' || Object.keys(o).some((k) => k !== 'vault' && k !== 'item')) {
+      throw new ConfigError('config.json: "onePassword" must be {"vault": "...", "item": "..."}');
+    }
+    config.onePassword = { vault: o.vault, item: o.item };
   }
   return config;
 }

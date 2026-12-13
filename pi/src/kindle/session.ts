@@ -2,7 +2,8 @@ import { chmod, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import type { AmazonState } from '@tomeru/shared';
-import { writeJsonAtomic } from '../fsutil.js';
+import { readJsonIfExists, writeJsonAtomic } from '../fsutil.js';
+import type { AmazonCredentials } from './onepassword.js';
 
 /** The page that lists a reader's highlights. Amazon sends signed-out visitors to /ap/signin instead. */
 export const NOTEBOOK_URL = 'https://read.amazon.co.jp/notebook';
@@ -34,6 +35,12 @@ export interface BrowserSession {
   /** Resolves true once the page is at a URL `match` accepts, false when time runs out or the window closes. */
   waitForUrl(match: (url: string) => boolean, timeoutMs: number): Promise<boolean>;
   /** Runs `fn` inside the current page (it is sent as source text, so it must stand alone). */
+  /** Types `value` into the first element matching `selector` once it shows. False when none shows in time. */
+  fill(selector: string, value: string, timeoutMs: number): Promise<boolean>;
+  /** Submits the form that holds the first element matching `selector` (clicking the button does nothing in headless Chromium). */
+  submit(selector: string, timeoutMs: number): Promise<boolean>;
+  /** Clicks the first element matching `selector` once it shows. False when none shows in time. */
+  click(selector: string, timeoutMs: number): Promise<boolean>;
   evaluate<R, A = undefined>(fn: (arg: A) => R | Promise<R>, arg?: A): Promise<R>;
   close(): Promise<void>;
 }
@@ -62,7 +69,13 @@ export function playwrightLauncher(profileDir: string, executablePath: string): 
       executablePath,
       headless,
       viewport: headless ? { width: 1280, height: 900 } : null,
-      args: ['--disable-features=PasswordManagerOnboarding,AutofillEnableAccountWalletStorage', '--password-store=basic'],
+      // Amazon invalidates sessions it sees driven by automation: hide the usual markers.
+      ignoreDefaultArgs: ['--enable-automation'],
+      args: [
+        '--disable-features=PasswordManagerOnboarding,AutofillEnableAccountWalletStorage',
+        '--password-store=basic',
+        '--disable-blink-features=AutomationControlled',
+      ],
     });
     const page = context.pages()[0] ?? (await context.newPage());
     let closed = false;
@@ -79,6 +92,30 @@ export function playwrightLauncher(profileDir: string, executablePath: string): 
           await new Promise((r) => setTimeout(r, 1000));
         }
         return false;
+      },
+      async fill(selector, value, timeoutMs) {
+        try {
+          await page.locator(selector).first().fill(value, { timeout: timeoutMs });
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      async submit(selector, timeoutMs) {
+        try {
+          await page.locator(selector).first().evaluate((el, _) => (el as HTMLInputElement).form?.requestSubmit(), null, { timeout: timeoutMs });
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      async click(selector, timeoutMs) {
+        try {
+          await page.locator(selector).first().click({ timeout: timeoutMs });
+          return true;
+        } catch {
+          return false;
+        }
       },
       async evaluate(fn, arg) {
         return page.evaluate(fn as (a: unknown) => unknown, arg) as never;
@@ -99,10 +136,38 @@ export function profileDirIn(stateDir: string): string {
  * reason (no network, Chromium missing) leaves the state as it was: it says
  * nothing about the login, so it must not raise a false "log in again".
  */
+/**
+ * Fills Amazon's sign-in form on the page the browser is already on. The values go
+ * straight into the form fields; nothing here logs them. True once the notebook opens.
+ */
+export async function signInWithCredentials(browser: BrowserSession, creds: AmazonCredentials): Promise<boolean> {
+  const T = 15_000;
+  // `#continue` on the password step is the "sign in with a passkey" button: never click it.
+  // Some visits show the e-mail step and the password step together, others one after the other.
+  if (await browser.fill('#ap_email_login, #ap_email', creds.username, 5_000)) {
+    if (!(await browser.fill('#ap_password', creds.password, 1_500))) {
+      if (!(await browser.click('input[type="submit"]', T))) return false;
+      if (!(await browser.fill('#ap_password', creds.password, T))) return false;
+    }
+  } else if (!(await browser.fill('#ap_password', creds.password, T))) return false; // e-mail is remembered
+  await browser.click('input[name="rememberMe"]', 1_000); // keep the session long-lived; fine if absent
+  if (!(await browser.submit('#ap_password', T))) return false;
+  if (await browser.waitForUrl(isNotebookUrl, 8_000)) return true;
+  // Two-step verification: only when Amazon asks for a code.
+  if (await browser.evaluate(() => !!document.querySelector('#auth-mfa-otpcode'))) {
+    const code = await creds.otp?.();
+    if (!code || !(await browser.fill('#auth-mfa-otpcode', code, T))) return false; // no code: do not submit an empty one
+    await browser.click('input[name="rememberDevice"]', 1_000);
+    if (!(await browser.submit('#auth-mfa-otpcode', T))) return false;
+  }
+  return browser.waitForUrl(isNotebookUrl, 20_000);
+}
+
 export class AmazonSession {
   private current: AmazonState = 'unknown';
   private checking: Promise<AmazonState> | undefined;
   private lastCheckAt = 0;
+  private lastAutoLoginAt = 0;
   private closed = false;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly open = new Set<BrowserSession>();
@@ -111,6 +176,10 @@ export class AmazonSession {
     private readonly launch: LaunchBrowser,
     private readonly log?: (message: string, err?: unknown) => void,
     private readonly now: () => number = Date.now,
+    /** Reads the Amazon login from 1Password. Absent: a lost session waits for `npm run login`. */
+    private readonly credentials?: () => Promise<AmazonCredentials>,
+    /** Remembers the last sign-in attempt across restarts, so a restart loop cannot hammer Amazon. */
+    private readonly attemptFile?: string,
   ) {}
 
   state(): AmazonState {
@@ -168,6 +237,26 @@ export class AmazonSession {
     await this.checking?.catch(() => undefined);
   }
 
+  /** Signs in again from 1Password on the page `browser` is on, at most once an hour so a wrong login cannot lock the account. */
+  async recover(browser: BrowserSession): Promise<boolean> {
+    if (!this.credentials) return false;
+    try {
+      if (this.attemptFile && this.lastAutoLoginAt === 0) {
+        const saved = (await readJsonIfExists(this.attemptFile)) as { at?: unknown } | undefined;
+        if (typeof saved?.at === 'number') this.lastAutoLoginAt = saved.at;
+      }
+      if (this.now() - this.lastAutoLoginAt < 3_600_000) return false;
+      this.lastAutoLoginAt = this.now();
+      if (this.attemptFile) await writeJsonAtomic(this.attemptFile, { at: this.lastAutoLoginAt });
+      const ok = await signInWithCredentials(browser, await this.credentials());
+      this.log?.(ok ? 'amazon signed in again with 1Password' : 'amazon sign-in with 1Password did not finish');
+      return ok;
+    } catch (err) {
+      this.log?.('amazon sign-in with 1Password failed'); // no error object: it could carry what was typed
+      return false;
+    }
+  }
+
   private async run(): Promise<AmazonState> {
     if (this.closed) return this.current;
     await this.exclusive(async (launch) => {
@@ -176,8 +265,11 @@ export class AmazonSession {
       try {
         browser = await launch({ headless: true });
         const { url, status } = await browser.goto(NOTEBOOK_URL);
-        if (isSignInUrl(url)) this.current = 'needs_login';
-        else if (isNotebookUrl(url) && status >= 200 && status < 400) this.current = 'signed_in';
+        if (isSignInUrl(url)) {
+          // Signed in only once the notebook itself answers; a bare URL match is not enough.
+          const again = (await this.recover(browser)) ? await browser.goto(NOTEBOOK_URL) : undefined;
+          this.current = again && isNotebookUrl(again.url) && again.status >= 200 && again.status < 400 ? 'signed_in' : 'needs_login';
+        } else if (isNotebookUrl(url) && status >= 200 && status < 400) this.current = 'signed_in';
         else this.log?.('amazon session check: unexpected page');
       } catch (err) {
         this.log?.('amazon session check failed', err);

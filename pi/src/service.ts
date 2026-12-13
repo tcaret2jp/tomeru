@@ -12,6 +12,7 @@ import { SettingsStore } from './settings.js';
 import { VERSION } from './version.js';
 import { Updater, canUpdate } from './update/updater.js';
 import { execFile } from 'node:child_process';
+import { readAmazonCredentials } from './kindle/onepassword.js';
 import { AmazonSession, playwrightLauncher, profileDirIn } from './kindle/session.js';
 import { createNotebookReader } from './kindle/reader.js';
 
@@ -49,7 +50,8 @@ export async function startService(opts: ServiceOptions): Promise<RunningService
   const history = new HistoryStore(join(opts.stateDir, 'history.json'));
   await Promise.all([settings.load(), history.load()]);
 
-  const amazon = new AmazonSession(playwrightLauncher(profileDirIn(opts.stateDir), opts.config.chromiumPath), (m, e) => log(m, e));
+  const op = opts.config.onePassword;
+  const amazon = new AmazonSession(playwrightLauncher(profileDirIn(opts.stateDir), opts.config.chromiumPath), (m, e) => log(m, e), Date.now, op && (() => readAmazonCredentials(op)), join(opts.stateDir, 'amazon-autologin.json'));
   const client = new NotionClient({ token: opts.notionToken });
   const importer = new Importer({
     reader: opts.reader ?? createNotebookReader({ session: amazon }),

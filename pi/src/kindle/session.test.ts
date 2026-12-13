@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AmazonSession, type BrowserSession, isNotebookUrl, loginInBrowser } from './session.js';
+import { AmazonSession, type BrowserSession, isNotebookUrl, loginInBrowser, signInWithCredentials } from './session.js';
 
 function fake(opts: { landing?: string; after?: string; fail?: boolean; status?: number } = {}) {
   const calls = { launched: [] as boolean[], closed: 0 };
@@ -9,6 +9,9 @@ function fake(opts: { landing?: string; after?: string; fail?: boolean; status?:
     return {
       goto: async () => ({ url: opts.landing ?? 'https://read.amazon.co.jp/notebook', status: opts.status ?? 200 }),
       waitForUrl: async (match) => match(opts.after ?? ''),
+      fill: async () => true,
+      click: async () => true,
+      submit: async () => true,
       evaluate: async () => undefined as never,
       close: async () => void calls.closed++,
     };
@@ -87,5 +90,70 @@ describe('loginInBrowser', () => {
   it('says so when already signed in, and when time runs out', async () => {
     expect(await loginInBrowser(fake().launch)).toBe('already');
     expect(await loginInBrowser(fake({ landing: 'https://www.amazon.co.jp/ap/signin', after: 'x' }).launch)).toBe('timeout');
+  });
+});
+
+describe('signing in again from 1Password', () => {
+  const creds = { username: 'user@example.test', password: 'pw-from-op' };
+  function form(opts: { reached: boolean; has?: (sel: string) => boolean }) {
+    const typed: Record<string, string> = {};
+    const browser: BrowserSession = {
+      goto: async () => ({ url: 'https://www.amazon.co.jp/ap/signin', status: 200 }),
+      waitForUrl: async () => opts.reached,
+      fill: async (sel, v) => ((opts.has ?? (() => true))(sel) ? ((typed[sel] = v), true) : false),
+      click: async () => true,
+      submit: async () => true,
+      evaluate: async () => undefined as never,
+      close: async () => undefined,
+    };
+    return { browser, typed };
+  }
+
+  it('types the login into the form and reports success', async () => {
+    const f = form({ reached: true });
+    expect(await signInWithCredentials(f.browser, creds)).toBe(true);
+    expect(f.typed['#ap_email_login, #ap_email']).toBe('user@example.test');
+    expect(f.typed['#ap_password']).toBe('pw-from-op');
+  });
+
+  it('gives up when the form is not there', async () => {
+    const f = form({ reached: false, has: () => false });
+    expect(await signInWithCredentials(f.browser, creds)).toBe(false);
+  });
+
+  it('turns needs_login into signed_in, and tries only once an hour', async () => {
+    const clock = { t: 1_000_000_000 };
+    const logs: string[] = [];
+    let reads = 0;
+    const launch = async (): Promise<BrowserSession> => {
+      let signedIn = false;
+      return {
+        ...form({ reached: true }).browser,
+        fill: async () => ((signedIn = true), true),
+        goto: async () => ({ url: signedIn ? 'https://read.amazon.co.jp/notebook' : 'https://www.amazon.co.jp/ap/signin', status: 200 }),
+      };
+    };
+    const s = new AmazonSession(launch, (m) => logs.push(m), () => clock.t, async () => (reads++, creds));
+    expect(await s.check()).toBe('signed_in');
+    s.report('needs_login');
+    clock.t += 600_000;
+    expect(await s.check()).toBe('needs_login');
+    expect(reads).toBe(1);
+    clock.t += 3_600_000;
+    expect(await s.check()).toBe('signed_in');
+    expect(logs.join(' ')).not.toContain('pw-from-op');
+  });
+
+  it('does not submit an empty code when the item has no one-time password', async () => {
+    const f = form({ reached: false });
+    f.browser.evaluate = (async () => true) as BrowserSession['evaluate'];
+    expect(await signInWithCredentials(f.browser, creds)).toBe(false);
+    expect(f.typed['#auth-mfa-otpcode']).toBeUndefined();
+  });
+
+  it('stays needs_login when 1Password cannot be read', async () => {
+    const launch = async (): Promise<BrowserSession> => form({ reached: true }).browser;
+    const s = new AmazonSession(launch, () => undefined, Date.now, async () => { throw new Error('op failed'); });
+    expect(await s.check()).toBe('needs_login');
   });
 });

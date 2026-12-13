@@ -61,7 +61,9 @@ export function createNotebookReader(opts: NotebookReaderOptions): KindleReader 
         signal.addEventListener('abort', stop, { once: true });
         try {
           if (signal.aborted) throw new ImportFailure('The import was stopped or took too long.');
-          const { url, status } = await browser.goto(NOTEBOOK_URL);
+          let { url, status } = await browser.goto(NOTEBOOK_URL);
+          // Signed out: try to sign in again first. Only a login that cannot be fixed is reported.
+          if (isSignInUrl(url) && (await opts.session.recover(browser))) ({ url, status } = await browser.goto(NOTEBOOK_URL));
           if (isSignInUrl(url)) {
             opts.session.report('needs_login');
             throw new ImportFailure('Signed out of Amazon. Run the login command on the Pi again.');

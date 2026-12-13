@@ -27,7 +27,8 @@ All fields are optional. Unknown fields are an error, so typos do not pass silen
   "port": 8787,
   "allowedLogins": ["you@github"],
   "allowedOrigins": ["https://your-app.vercel.app"],
-  "chromiumPath": "/usr/bin/chromium"
+  "chromiumPath": "/usr/bin/chromium",
+  "onePassword": { "vault": "<vault ID>", "item": "Amazon" }
 }
 ```
 
@@ -35,6 +36,7 @@ All fields are optional. Unknown fields are an error, so typos do not pass silen
 - `allowedLogins` — Tailscale logins (`Tailscale-User-Login`) allowed to use the API. Empty means nobody.
 - `allowedOrigins` — web app origins allowed by CORS. A bare origin, no path or trailing slash.
 - `chromiumPath` — the Chromium used to read Kindle.
+- `onePassword` — where the Amazon login lives in 1Password (vault ID and item). Optional; enables signing in again by itself. The service account token goes in `~/.config/op/service-account-token` (mode 600). See `operations.md`.
 
 ## Notion token
 

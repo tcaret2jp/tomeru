@@ -19,7 +19,7 @@ systemctl --user enable --now tomeru
 
 ## Sign in to Amazon (once)
 
-Tomeru reads Kindle with the cookies of a browser you signed in yourself. It never asks for or stores your Amazon password, and it does not use a password manager. On the Pi's own screen (desktop or VNC), in a terminal:
+Tomeru reads Kindle with the cookies of a browser you signed in yourself. Tomeru never stores your Amazon password; it keeps only the cookies. On the Pi's own screen (desktop or VNC), in a terminal:
 
 ```bash
 cd ~/.local/share/tomeru/current && node pi/dist/login.js
@@ -28,6 +28,16 @@ cd ~/.local/share/tomeru/current && node pi/dist/login.js
 A Chromium window opens on Amazon's sign-in page. Sign in there (2-step verification included); the window closes by itself once the notebook page loads. The cookies stay in `~/.local/state/tomeru/amazon-profile` (mode 700).
 
 The service checks the session 20 seconds after it starts and every 6 hours (every 10 minutes while it is gone, so signing in again is noticed without a restart), and the web app shows "ログイン中" or "切れています". When it says "切れています", run the command above again. A check that fails for another reason (no network, no Chromium) leaves the state as it was.
+
+### Signing in again by itself (1Password)
+
+When `onePassword` is set in `config.json`, a lost session is not left for you to fix: the service reads the Amazon login from 1Password with a service account and fills Amazon's sign-in form in the headless browser. It tries at most once an hour (remembered across restarts), which limits the risk of a wrong login locking the account, and it falls back to "切れています" when it fails.
+
+1. Save the service account token (read-only, on the vault that holds the login): `umask 077; cat > ~/.config/op/service-account-token`, then Ctrl-D.
+2. In `config.json` add `"onePassword": {"vault": "<vault ID>", "item": "Amazon"}`. Use the vault **ID** (`op vault list`): a secret reference cannot contain non-ASCII names.
+3. The item needs `username` and `password`. If Amazon asks for 2-step verification, the item also needs a one-time password field (any label; read with `op item get --otp`); without it, sign in once with the command above and tick "Don't require OTP on this browser" so the cookies carry it.
+
+While `op` runs, the service account token is in that process's environment, readable by the same Unix user. The login goes from `op` into the form fields only. It is never logged or written to disk by Tomeru.
 
 Anyone who can read that folder can act as you on Amazon, so treat it like a password file: do not back it up to cloud storage, and delete the folder to sign out.
 
